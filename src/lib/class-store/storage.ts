@@ -59,7 +59,18 @@ export class ClassStore {
       if (active) this.activeClassId = active;
       const rawSettings = localStorage.getItem(STORAGE_KEYS.settings);
       if (rawSettings) {
-        this.settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(rawSettings) as AppSettings) };
+        const parsed = JSON.parse(rawSettings) as Partial<AppSettings> & {
+          defaultMuted?: boolean;
+        };
+        const { defaultMuted, ...rest } = parsed;
+        this.settings = {
+          ...DEFAULT_SETTINGS,
+          ...rest,
+          // Migrate Phase 1 mic-mute flag → SFX mute
+          defaultSfxMuted:
+            rest.defaultSfxMuted ??
+            (typeof defaultMuted === "boolean" ? defaultMuted : DEFAULT_SETTINGS.defaultSfxMuted),
+        };
       }
       for (const profile of this.classes) {
         const raw = localStorage.getItem(STORAGE_KEYS.progressPrefix + profile.id);

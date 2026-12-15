@@ -6,14 +6,14 @@ import styles from "./classroom.module.css";
 interface TeacherControlsProps {
   phase: SessionPhase;
   fullscreen: boolean;
-  muted: boolean;
+  sfxMuted: boolean;
   showSimulator: boolean;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
   onEnd: () => void;
   onReset: () => void;
-  onToggleMute: () => void;
+  onToggleSfx: () => void;
   onToggleFullscreen: () => void;
   onOpenSettings: () => void;
   onOpenClass: () => void;
@@ -25,14 +25,14 @@ interface TeacherControlsProps {
 export function TeacherControls({
   phase,
   fullscreen,
-  muted,
+  sfxMuted,
   showSimulator,
   onStart,
   onPause,
   onResume,
   onEnd,
   onReset,
-  onToggleMute,
+  onToggleSfx,
   onToggleFullscreen,
   onOpenSettings,
   onOpenClass,
@@ -108,8 +108,8 @@ export function TeacherControls({
           </button>
         ) : null}
         {(running || paused || requesting) ? (
-          <button type="button" className={styles.btn} onClick={onToggleMute}>
-            {muted ? "Unmute" : "Mute"}
+          <button type="button" className={styles.btn} onClick={onToggleSfx}>
+            {sfxMuted ? "SFX Off" : "SFX On"}
           </button>
         ) : null}
         {!idleLike ? (

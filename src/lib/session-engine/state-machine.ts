@@ -13,7 +13,7 @@ export type SessionCommand =
       sceneId: string;
       seed: string;
       firstDiscoverySeconds?: number;
-      muted?: boolean;
+      sfxMuted?: boolean;
     }
   | { type: "MIC_GRANTED" }
   | { type: "MIC_DENIED"; message: string }
@@ -23,7 +23,7 @@ export type SessionCommand =
   | { type: "RESET" }
   | { type: "COMPLETE" }
   | { type: "SET_RUNNING_SUBSTATE"; substate: RunningSubstate }
-  | { type: "SET_MUTED"; muted: boolean }
+  | { type: "SET_SFX_MUTED"; sfxMuted: boolean }
   | { type: "ERROR"; code: string; message: string };
 
 export function createSession(partial?: Partial<SessionState>): SessionState {
@@ -33,6 +33,7 @@ export function createSession(partial?: Partial<SessionState>): SessionState {
 /**
  * Pure session phase transitions.
  * Active pause wins over transient audio errors when already paused.
+ * SFX mute is independent of microphone detection / Discovery.
  */
 export function reduceSession(
   state: SessionState,
@@ -52,7 +53,7 @@ export function reduceSession(
         seed: command.seed,
         startedAt: new Date().toISOString(),
         nextDiscoveryAtSeconds: command.firstDiscoverySeconds ?? 15,
-        muted: command.muted ?? true,
+        sfxMuted: command.sfxMuted ?? true,
         creatures: [],
         discoveredIds: [],
         effectiveQuietSeconds: 0,
@@ -104,10 +105,10 @@ export function reduceSession(
       };
     }
     case "RESET": {
-      // Reset clears ephemeral session state; permanent class progress is elsewhere.
       return createSession({
         classId: state.classId,
         sceneId: state.sceneId,
+        sfxMuted: state.sfxMuted,
       });
     }
     case "COMPLETE": {
@@ -122,8 +123,8 @@ export function reduceSession(
       if (state.phase !== "running") return state;
       return { ...state, runningSubstate: command.substate };
     }
-    case "SET_MUTED": {
-      return { ...state, muted: command.muted };
+    case "SET_SFX_MUTED": {
+      return { ...state, sfxMuted: command.sfxMuted };
     }
     case "ERROR": {
       if (state.phase === "paused" || state.phase === "ended") return state;
@@ -141,4 +142,3 @@ export function reduceSession(
     }
   }
 }
-

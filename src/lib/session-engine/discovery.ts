@@ -13,7 +13,8 @@ export type GameplayEvent =
   | { type: "rotated"; removedId: string; addedId: string };
 
 export interface GameplayRuntime {
-  overElapsedMs: number;
+  mildOverElapsedMs: number;
+  clearOverElapsedMs: number;
   recoverElapsedMs: number;
   currentlyLoud: boolean;
   lastMonoMs: number | null;
@@ -21,7 +22,8 @@ export interface GameplayRuntime {
 
 export function createGameplayRuntime(): GameplayRuntime {
   return {
-    overElapsedMs: 0,
+    mildOverElapsedMs: 0,
+    clearOverElapsedMs: 0,
     recoverElapsedMs: 0,
     currentlyLoud: false,
     lastMonoMs: null,
@@ -110,7 +112,9 @@ function spawnCreature(input: {
 
 /**
  * Pure gameplay tick: noise policy + discovery accumulation + feedback.
- * Pause / hidden tab / mute skip accumulation and do not backfill.
+ *
+ * Accumulation requires a fresh valid audio sample. Invalid / hidden / paused
+ * ticks advance the monotonic anchor without accruing time (no backfill).
  */
 export function tickGameplay(input: {
   session: SessionState;
@@ -119,6 +123,8 @@ export function tickGameplay(input: {
   nowMonoMs: number;
   runtime: GameplayRuntime;
   roster: CreatureDefinition[];
+  /** False when no fresh mic/sim sample — must not reuse last level */
+  audioValid: boolean;
   documentHidden?: boolean;
   maxVisible?: number;
   motionByCreatureId?: Record<string, AnimationKind | undefined>;
@@ -141,8 +147,8 @@ export function tickGameplay(input: {
     return { session, runtime, events };
   }
 
-  // Background / mute: freeze timers, no accumulate, no backfill on wake.
-  if (session.muted || input.documentHidden) {
+  // No valid sample / background: freeze policy timers, no accumulate, no backfill.
+  if (!input.audioValid || input.documentHidden) {
     return { session, runtime, events };
   }
 
@@ -150,12 +156,14 @@ export function tickGameplay(input: {
   const policy = evaluateNoiseTick({
     smoothed: level,
     thresholds: input.settings.thresholds,
-    overElapsedMs: runtime.overElapsedMs,
+    mildOverElapsedMs: runtime.mildOverElapsedMs,
+    clearOverElapsedMs: runtime.clearOverElapsedMs,
     recoverElapsedMs: runtime.recoverElapsedMs,
     currentlyLoud: runtime.currentlyLoud,
     dtMs,
   });
-  runtime.overElapsedMs = policy.overElapsedMs;
+  runtime.mildOverElapsedMs = policy.mildOverElapsedMs;
+  runtime.clearOverElapsedMs = policy.clearOverElapsedMs;
   runtime.recoverElapsedMs = policy.recoverElapsedMs;
 
   let substate = session.runningSubstate ?? "quiet";
@@ -199,7 +207,6 @@ export function tickGameplay(input: {
     const remaining = input.roster.filter((c) => !discoveredIds.includes(c.id));
 
     if (remaining.length === 0) {
-      // All unique discoveries done — optional calm rotate when at capacity.
       if (creatures.length === 0 || creatures.length < maxVisible) break;
       const pick =
         input.roster[

@@ -39,7 +39,7 @@ export function smoothRelative(
 }
 
 export interface VolumeSample {
-  /** Monotonic ms from session clock */
+  /** Monotonic ms from session clock (source-local counter) */
   t: number;
   /** Relative 0–100 after mapping */
   relative: number;
@@ -47,4 +47,8 @@ export interface VolumeSample {
   smoothed: number;
   /** Optional raw dBFS before relative mapping (mic path) */
   dbfs?: number;
+  /** performance.now() when the sample was produced */
+  monoMs?: number;
+  /** False when context suspended / disconnected / otherwise unusable */
+  valid?: boolean;
 }

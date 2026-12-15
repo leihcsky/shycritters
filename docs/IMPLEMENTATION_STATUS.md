@@ -1,106 +1,65 @@
 # Implementation Status — ShyCritters
 
-Updated: 2026-12-15  
-Current phase: **Phase 1（待验收）**
+Updated: 2026-12-16  
+Current phase: **Phase 1.1（已验证，待复审）**
 
 ## Summary
 
-Phase 0B architecture retained. Phase 1 adds live microphone audio, calibration, Discovery gameplay, Shy/Gentle/Sleepy feedback, differentiated CSS creature motions, teacher settings, mute, and fullscreen/CSS immersive mode.
+Phase 1.1 targeted fixes after Phase 1 code review: audio start/stop race isolation, sample-freshness gated Discovery timing, separate mild/clear over-threshold timers, exclusive calibration lifecycle, SFX-vs-mic mute semantics, and clearer classroom-activity volume limits.
 
-Batch 01 prototype art is wired via merged manifests. **Not** production-final art.
+Architecture and visual direction unchanged. No eggs / codex / habitat work.
 
-## CI (before Phase 1 work)
+## CI before Phase 1.1
 
-Latest `main` CI at kickoff: **success** — https://github.com/leihcsky/shycritters/actions/runs/49570182953 (`ae63944`).
+Latest `main` at kickoff: **success** — https://github.com/leihcsky/shycritters/actions/runs/49575181974 (`f307b07`).
 
-## Architecture (unchanged boundaries)
+## Phase 1.1 fixes
 
-```
-src/lib/audio-engine/     # mic + simulate + calibration + lifecycle
-src/lib/noise-policy/     # threshold / over / recover
-src/lib/session-engine/   # state machine + discovery tick + feedback
-src/lib/creature-registry/
-src/lib/scene-renderer/
-src/lib/class-store/
-src/components/classroom/ # immersive shell, settings, motions
-```
-
-No Worker/D1/KV/R2. Static export → Cloudflare Pages.
-
-## Phase 1 checklist
-
-| Item | Status | Notes |
-| --- | --- | --- |
-| Real microphone (getUserMedia + Web Audio) | Done | echoCancellation/NS/AGC requested off; settings inspected |
-| RMS → dBFS → relative 0–100 + 100ms / 300ms smooth | Done | Not labeled as dB SPL |
-| Thresholds + mild/clear over + recover | Done | 3s / 1s(+20) / recover −5 for 2s |
-| Calibration (5s quiet + 5s talk) | Done | Contrast/clipping retry; clear on device mismatch |
-| Engine lifecycle (re-start, cancel during grant, disconnect, release) | Done | Generation tokens; tracks stopped on stop/unmount |
-| Discovery appear / hide / recover | Done | First 15s then 60/120/300; idempotent ids; no score loss |
-| Shy / Gentle / Sleepy | Done | hide / pause motion / rest |
-| Distinct creature motions | Done | walk / hop / bob / fly CSS (not frame animation) |
-| Teacher settings + mute + pause/resume/reset + fullscreen | Done | CSS immersive fallback |
-| Automated tests | Done | See below |
-| Real mic / aspect / fullscreen / long-run tests | Partial | See unverified |
-
-## Out of scope (not built)
-
-- Phase 2 egg / Hatch Mode
-- Phase 3 full class CRUD, codex, habitat growth, IndexedDB
-- Phase 4–6 habitats, demo, SEO pages, teacher trials
+| ID | Fix |
+| --- | --- |
+| P0-01 | `DefaultAudioEngine` cancelled starts only stop the awaited source; mic graphs are generation-local and dispose only themselves |
+| P0-02 | Discovery requires fresh valid samples (`evaluateSampleFreshness`); no stale level reuse; no backfill after gaps |
+| P1-01 | Separate `mildOverElapsedMs` / `clearOverElapsedMs`; clear spike cannot inherit mild timer; recovery band accumulates |
+| P1-02 | `CalibrationSession` exclusive mic; classroom engine stopped first; cancel/timeout/cleanup; device mismatch clears calibration |
+| P1-03 | Default mute = **SFX**; Start + mic grant begins Discovery immediately; PRD updated |
+| P1-04 | Silent/Independent/Partner use distinct comfort limits (35/60/75); UI says “comfort volume limit” |
 
 ## Test commands & results
 
 ```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
+npm run lint && npm run typecheck && npm run test && npm run build
 ```
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| `npm run test` | Pass | 13 files, **46** tests |
-| `npm run typecheck` | Pass | |
-| `npm run lint` | Pass | |
-| `npm run build` | Pass | Static `out/` |
-
-Unit coverage includes: volume math, simulator spikes/jitter, noise policy, calibration contrast/clipping, engine start/stop/cancel, discovery timing, shy/gentle/sleepy, no accumulate when muted/hidden/over, distinct motions.
+| lint | Pass | No ESLint warnings or errors |
+| typecheck | Pass | `tsc --noEmit` clean |
+| test | **58 passed** (14 files) | Includes race / freshness / dual-timer / sfx / calibration tests |
+| build | Pass | Next.js 15 static export OK |
 
 ## Screenshots
 
-See `docs/screenshots/` (captured from local/dev or static preview when available):
+`docs/screenshots/` — refreshed 2026-12-16 after Phase 1.1 UI (comfort limit label, SFX Off, no Unmute):
 
 | File | What |
 | --- | --- |
-| `phase1-idle-scene.png` | Immersive meadow + empty/session chrome |
-| `phase1-settings.png` | Teacher settings panel |
-| `phase1-sim-discovery.png` | Simulated input path (if captured) |
+| `phase1-idle-scene.png` | Immersive meadow (unchanged from Phase 1) |
+| `phase1-settings.png` | Settings with comfort limit + SFX mute labels |
+| `phase1-sim-discovery.png` | Sim discovery running; SFX Off (no Unmute) |
 
-If a file is missing, treat that capture as **not verified in-agent** and re-capture locally with `npm run dev`.
-
-## Manual / device verification
+## Manual / unverified
 
 | Item | Status |
 | --- | --- |
-| Real classroom microphone | **Not verified in this agent environment** |
-| Permission deny / no-device UX on hardware | Code paths covered; **device untested** |
-| Device disconnect mid-session | Handler present; **device untested** |
-| Background tab / sleep (no backfill) | Unit + `visibilityState`; **long sleep untested** |
-| Fullscreen API + CSS fallback | Implemented; **projector untested** |
-| 16:9 / 16:10 / 4:3 / Chromebook / iPad | CSS safe-area + cover scene; **not measured on devices** |
-| Continuous 60-minute run / FPS | **Not run** |
-| Green-on-green contrast of Moss Dragon | **Pending projector QA** (ASSET_QA) |
-| Production art quality | Prototype only — do not mark final |
+| Real mic rapid Start/Stop/Start on hardware | Code + unit covered; **device untested** |
+| Calibration cancel mid-flight on device | Unit/session API; **device untested** |
+| Projector / 60-minute / FPS | **Not run** |
+| GitHub Actions after push | Check after this commit lands on `main` |
 
-## Known issues
+## Out of scope
 
-1. Calibration during an active Discovery session opens a second mic stream briefly — stop/restart session after calibrating if levels look odd.
-2. Default session starts **muted** (PRD); teachers must Unmute for Discovery to accumulate.
-3. Egg / hatch assets exist in repo but are unused until Phase 2.
-4. Class create/rename/delete UI still Phase 3.
-5. Creature motion is CSS transform only (per ASSET_BATCH_01 — no frame animation claimed).
+Phase 2+ eggs, hatch, full class CRUD, codex, habitat growth.
 
 ## Acceptance ask
 
-Please review Phase 1 audio + Discovery + feedback + settings on a real mic and classroom display. Approve before Phase 2 (eggs / Hatch Mode).
+Please re-review Phase 1.1 fixes above before authorizing Phase 2.

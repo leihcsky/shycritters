@@ -8,7 +8,7 @@
 首发目标森林12、海洋10、星空10，共32原创生灵；先完成森林六角色垂直切片：Leaf Fox、Moss Dragon、Cloud Bunny、Mushroom Sprite、Sky Chirper、Firefly Deer。免费、无广告、无登录。英语优先，预留国际化。暂不做学生账号、排行榜、惩罚扣分、付费随机奖励、录音、语音识别、联网多人、复杂经济或订阅。
 
 ## 视觉与 UI（已确认，覆盖旧稿）
-精品简约扁平卡通，自然动物比例，侧面为主，清晰轮廓、少量幻想元素，避免花哨装饰。远距离观察的开阔风景，远中近景丰富但低信息密度，少量池塘岩石，避免贴脸大树。生灵比背景醒目，绿色角色须验证对比。空场景舒适，5/10/20只生灵逐渐丰富；以实际投影测试决定上限，不能默认旧稿6只为最终上限。首屏直接沉浸场景，无固定侧栏，边缘悬浮教师控制，设置/班级/图鉴/栖息地用可收起浮层。Start、Pause、Resume、End、Reset、Settings、Fullscreen、Demo 可达；Reset 不删除永久成果。默认静音，支持 reduced motion、键盘、触摸。全屏隐藏营销及非必要控件，保留可唤出控制及退出；Fullscreen API 不可用时 CSS 沉浸模式。支持16:9、16:10、4:3、Chromebook、iPad横屏及手机体验，安全区避免裁掉角色。SEO正文在工具下方。
+精品简约扁平卡通，自然动物比例，侧面为主，清晰轮廓、少量幻想元素，避免花哨装饰。远距离观察的开阔风景，远中近景丰富但低信息密度，少量池塘岩石，避免贴脸大树。生灵比背景醒目，绿色角色须验证对比。空场景舒适，5/10/20只生灵逐渐丰富；以实际投影测试决定上限，不能默认旧稿6只为最终上限。首屏直接沉浸场景，无固定侧栏，边缘悬浮教师控制，设置/班级/图鉴/栖息地用可收起浮层。Start、Pause、Resume、End、Reset、Settings、Fullscreen、Demo 可达；Reset 不删除永久成果。默认关闭游戏音效（SFX），不表示关闭麦克风检测；教师 Start 并授权麦克风后应立即开始 Discovery。支持 reduced motion、键盘、触摸。全屏隐藏营销及非必要控件，保留可唤出控制及退出；Fullscreen API 不可用时 CSS 沉浸模式。支持16:9、16:10、4:3、Chromebook、iPad横屏及手机体验，安全区避免裁掉角色。SEO正文在工具下方。
 
 ## 游戏规则
 Discovery 默认：累计15秒有效音量首次出现，后续默认120秒，教师可调60/120/300秒。Shy Mode 默认躲藏，Gentle 暂停动作，Sleepy 休息；恢复原角色，不重复奖励。短暂噪音容错，永久成果不扣除。角色按地面、飞行等活动区域移动，避免重叠；满员可平静轮换。
@@ -17,9 +17,9 @@ Discovery 默认：累计15秒有效音量首次出现，后续默认120秒，�
 班级默认 My Class，本地创建/重命名/切换/删除（建议10个），删除确认，切换前暂停或结束，不收学生姓名。所有时间参数为工程默认值，待课堂验证。
 
 ## 音频与状态机
-getUserMedia + Web Audio API，HTTPS，尝试关闭 echoCancellation/noiseSuppression/autoGainControl，检查实际 settings；不接扬声器、不录音、不上传。RMS 转 dBFS 再映射0–100相对音量，不标为真实 dB SPL。100ms采样、300ms平滑；Silent/Independent/Partner 默认25/40/60，可调。可选5秒背景+5秒正常讲话校准，分位数映射，差异不足/削波提示重试，换设备清除旧校准。
-轻度超阈值持续3秒触发，明显超阈值（+20单位）1秒触发；低于阈值减5持续2秒恢复。超阈值采样不累计，即使尚未触发躲藏。monotonic clock，限制增量，后台/休眠不补算。
-idle → requesting → running(quiet/pending/loud/recovering) → paused/completed/error/ended。主动暂停优先。权限拒绝、无设备、断开、AudioContext suspended、隐藏页面明确提示；停止/离开释放 tracks，不假装成功。纯函数模拟测试覆盖尖峰、抖动、持续超阈值、恢复、重复启动、后台、刷新、设备错误和释放。
+getUserMedia + Web Audio API，HTTPS，尝试关闭 echoCancellation/noiseSuppression/autoGainControl，检查实际 settings；不接扬声器、不录音、不上传。RMS 转 dBFS 再映射0–100相对音量，不标为真实 dB SPL。100ms采样、300ms平滑；Silent/Independent/Partner 三种课堂活动使用不同有效上限（工程默认对应舒适上限约35/60/75，可调）。可选5秒背景+5秒正常讲话校准，分位数映射，差异不足/削波提示重试，换设备清除旧校准；校准不得与课堂检测并行开启第二路麦克风。
+轻度超阈值与明显超阈值分别连续计时：普通超阈持续3秒、明显超阈（+20单位）持续1秒才触发；短暂尖峰不得继承另一档累计时间。低于上限减5持续2秒恢复；恢复等待期间若已处于舒适音量可累计有效时间，超阈采样不累计。游戏计时仅使用当前有效音频采样；无首帧、采样过期、断开、AudioContext suspended、后台休眠不得累计，不得沿用最后一次有效音量，恢复后不补算中断时间。monotonic clock，限制增量。
+idle → requesting → running(quiet/pending/loud/recovering) → paused/completed/error/ended。主动暂停优先。权限拒绝、无设备、断开、AudioContext suspended、隐藏页面明确提示；停止/离开释放 tracks；旧启动任务只能释放自身资源，不得停止新音频源。纯函数模拟测试覆盖尖峰、抖动、持续超阈值、恢复、重复启动、后台、刷新、设备错误和释放。
 
 ## 技术与数据
 建议 Next.js + TypeScript + React 静态导出 Cloudflare Pages；已有合理栈则保留。无必需 Worker/D1/KV/R2。客户端音频和游戏，静态 SEO。模块 audio-engine、noise-policy、session-engine、creature-registry、scene-renderer、class-store、demo-engine、share-card、SEO/i18n。版本化本地存储，IndexedDB 进度、localStorage 设置；班级、场景隔离。ClassProfile、Settings、Session（seed、角色、蛋、有效时间、状态）、Discovery、Habitat（居民、装饰、余数）。保存失败提示，清除浏览器数据会丢失进度。不得保存音频、学生身份、音量历史。

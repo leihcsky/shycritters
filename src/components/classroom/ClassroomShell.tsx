@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  CalibrationSession,
   DefaultAudioEngine,
-  buildCalibration,
   createMicrophoneVolumeSource,
   createSimulatedVolumeSource,
+  evaluateSampleFreshness,
+  shouldClearCalibration,
   type SimulatedVolumePattern,
+  type VolumeSample,
 } from "@/lib/audio-engine";
 import {
   FOREST_CREATURE_VISUALS_BATCH01,
@@ -44,11 +47,13 @@ export function ClassroomShell() {
   const runtimeRef = useRef<GameplayRuntime>(createGameplayRuntime());
   const sessionRef = useRef<SessionState>(createSession());
   const settingsRef = useRef<AppSettings>(store.getSettings());
-  const levelRef = useRef(0);
+  const latestSampleRef = useRef<VolumeSample | null>(null);
+  const calibrationRef = useRef<CalibrationSession | null>(null);
+  const startEpochRef = useRef(0);
 
   const [settings, setSettings] = useState<AppSettings>(() => store.getSettings());
   const [session, setSession] = useState<SessionState>(() =>
-    createSession({ sceneId: "forest", creatures: [], muted: true }),
+    createSession({ sceneId: "forest", creatures: [], sfxMuted: true }),
   );
   const [level, setLevel] = useState(0);
   const [pattern, setPattern] = useState<SimulatedVolumePattern>("quiet");
@@ -64,7 +69,6 @@ export function ClassroomShell() {
 
   sessionRef.current = session;
   settingsRef.current = settings;
-  levelRef.current = level;
 
   const activeClass =
     store.listClasses().find((c) => c.id === store.getActiveClassId()) ??
@@ -89,15 +93,23 @@ export function ClassroomShell() {
     [store],
   );
 
-  const wireEngine = useCallback(async () => {
+  const wireEngine = useCallback(() => {
     const engine = engineRef.current;
     engine.stop();
+    latestSampleRef.current = null;
     if (settingsRef.current.useSimulatedInput) {
       engine.setSource(simSourceRef.current);
     } else {
       const mic = createMicrophoneVolumeSource({
         getCalibration: () => settingsRef.current.calibration,
+        onDeviceId: (deviceId) => {
+          if (shouldClearCalibration(settingsRef.current.calibration, deviceId)) {
+            persistSettings({ calibration: null });
+            setBanner("Microphone changed — previous calibration cleared.");
+          }
+        },
         onError: (err) => {
+          latestSampleRef.current = null;
           setBanner(err.message);
           if (err.code === "disconnected" || err.code === "permission-denied") {
             setSession((prev) =>
@@ -112,7 +124,7 @@ export function ClassroomShell() {
       });
       engine.setSource(mic);
     }
-  }, []);
+  }, [persistSettings]);
 
   useEffect(() => {
     store.loadFromLocalStorage();
@@ -124,20 +136,20 @@ export function ClassroomShell() {
   useEffect(() => {
     const engine = engineRef.current;
     const unsub = engine.subscribe((sample) => {
-      const value = sessionRef.current.muted ? 0 : sample.smoothed;
-      levelRef.current = value;
-      setLevel(value);
+      latestSampleRef.current = sample;
+      setLevel(sample.smoothed);
     });
     return () => {
+      startEpochRef.current += 1;
+      calibrationRef.current?.cancel();
       unsub();
       engine.stop();
     };
   }, []);
 
-  // Re-bind source when simulated flag changes (idle only to avoid mid-session surprises).
   useEffect(() => {
     if (session.phase === "idle" || session.phase === "ended" || session.phase === "completed") {
-      void wireEngine();
+      wireEngine();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.useSimulatedInput, settingsTick, wireEngine]);
@@ -154,18 +166,28 @@ export function ClassroomShell() {
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  // Gameplay loop — 100ms aligned with audio samples.
   useEffect(() => {
     const id = window.setInterval(() => {
       const current = sessionRef.current;
       if (current.phase !== "running") return;
+
+      const nowMonoMs = performance.now();
+      const freshness = evaluateSampleFreshness({
+        sample: latestSampleRef.current,
+        nowMonoMs,
+        documentHidden: document.visibilityState === "hidden",
+        sessionPaused: false,
+      });
+
       const result = tickGameplay({
         session: current,
         settings: settingsRef.current,
-        smoothed: levelRef.current,
-        nowMonoMs: performance.now(),
+        // Never feed a stale level — invalid samples pass 0 but audioValid=false blocks use.
+        smoothed: freshness.valid ? (latestSampleRef.current?.smoothed ?? 0) : 0,
+        nowMonoMs,
         runtime: runtimeRef.current,
         roster: listCreatures("forest"),
+        audioValid: freshness.valid,
         documentHidden: document.visibilityState === "hidden",
         maxVisible: 6,
         motionByCreatureId,
@@ -200,8 +222,12 @@ export function ClassroomShell() {
 
   async function handleStart() {
     setBanner(null);
+    calibrationRef.current?.cancel();
+    const epoch = ++startEpochRef.current;
     const seed = `s_${Date.now().toString(36)}`;
     runtimeRef.current = createGameplayRuntime();
+    latestSampleRef.current = null;
+
     const started = reduceSession(session, {
       type: "START",
       classId: activeClass.id,
@@ -209,28 +235,29 @@ export function ClassroomShell() {
       seed,
       mode: "discovery",
       firstDiscoverySeconds: initialDiscoveryThreshold(settings),
-      muted: settings.defaultMuted,
+      sfxMuted: settings.defaultSfxMuted,
     });
     setSession(started);
     sessionRef.current = started;
 
     try {
-      await wireEngine();
-      // If teacher stopped during permission prompt, abort.
-      if (sessionRef.current.phase !== "requesting") {
+      wireEngine();
+      if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
         engineRef.current.stop();
         return;
       }
       await engineRef.current.start();
-      if (sessionRef.current.phase !== "requesting") {
+      if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
         engineRef.current.stop();
         return;
       }
+      // Mic granted → Discovery runs immediately (SFX mute is independent).
       const granted = reduceSession(sessionRef.current, { type: "MIC_GRANTED" });
       setSession(granted);
       sessionRef.current = granted;
       setBanner(null);
     } catch (err) {
+      if (epoch !== startEpochRef.current) return;
       const message =
         err instanceof Error ? err.message : "Microphone could not be started.";
       const denied = reduceSession(sessionRef.current, {
@@ -245,18 +272,29 @@ export function ClassroomShell() {
   }
 
   function handleEnd() {
+    startEpochRef.current += 1;
+    calibrationRef.current?.cancel();
     engineRef.current.stop();
+    latestSampleRef.current = null;
     setSession((prev) => reduceSession(prev, { type: "END" }));
   }
 
   function handleReset() {
+    startEpochRef.current += 1;
+    calibrationRef.current?.cancel();
     engineRef.current.stop();
     runtimeRef.current = createGameplayRuntime();
+    latestSampleRef.current = null;
     const reset = reduceSession(session, { type: "RESET" });
     setSession(reset);
     sessionRef.current = reset;
     setLevel(0);
     setBanner(null);
+  }
+
+  function handlePause() {
+    setSession((prev) => reduceSession(prev, { type: "PAUSE" }));
+    // Keep mic running but gameplay freezes via phase !== running + freshness pause option.
   }
 
   async function toggleFullscreen() {
@@ -287,50 +325,51 @@ export function ClassroomShell() {
       setCalibrationMessage("Switch off simulated volume to calibrate the microphone.");
       return;
     }
-    setCalibrating(true);
-    setCalibrationMessage("Stay quiet for 5 seconds…");
-    const backgroundDbfs: number[] = [];
-    const speechDbfs: number[] = [];
-    let deviceId: string | null = null;
 
-    const mic = createMicrophoneVolumeSource({
-      onError: (e) => setCalibrationMessage(e.message),
+    // Never open a second mic while classroom audio is live.
+    const wasRunning =
+      sessionRef.current.phase === "running" ||
+      sessionRef.current.phase === "paused" ||
+      sessionRef.current.phase === "requesting";
+    if (wasRunning) {
+      engineRef.current.stop();
+      latestSampleRef.current = null;
+      if (sessionRef.current.phase === "running") {
+        setSession((prev) => reduceSession(prev, { type: "PAUSE" }));
+      }
+      setCalibrationMessage("Classroom mic paused for calibration…");
+    }
+
+    calibrationRef.current?.cancel();
+    const sessionCal = new CalibrationSession();
+    calibrationRef.current = sessionCal;
+    setCalibrating(true);
+
+    const result = await sessionCal.run({
+      onPhase: (_phase, message) => setCalibrationMessage(message),
     });
 
-    try {
-      await mic.start();
-      deviceId = mic.getDeviceId();
-      const started = performance.now();
-      await new Promise<void>((resolve) => {
-        const unsub = mic.subscribe((sample) => {
-          const dbfs = sample.dbfs ?? -60 + (sample.relative / 100) * 50;
-          const elapsed = performance.now() - started;
-          if (elapsed < 5000) {
-            backgroundDbfs.push(dbfs);
-            setCalibrationMessage("Stay quiet…");
-          } else if (elapsed < 10000) {
-            speechDbfs.push(dbfs);
-            setCalibrationMessage("Speak at a normal classroom volume…");
-          } else {
-            unsub();
-            resolve();
-          }
-        });
-      });
-      mic.stop();
-      const result = buildCalibration({ backgroundDbfs, speechDbfs, deviceId });
-      if (!result.ok) {
-        setCalibrationMessage(result.message);
-      } else {
-        persistSettings({ calibration: result.calibration });
-        setCalibrationMessage("Calibration saved.");
-      }
-    } catch (err) {
-      mic.stop();
-      setCalibrationMessage(err instanceof Error ? err.message : "Calibration failed.");
-    } finally {
-      setCalibrating(false);
+    if (calibrationRef.current !== sessionCal) return;
+    setCalibrating(false);
+    calibrationRef.current = null;
+
+    if (result.ok) {
+      persistSettings({ calibration: result.calibration });
+      setCalibrationMessage("Calibration saved.");
+    } else {
+      setCalibrationMessage(result.message);
     }
+
+    // Restore classroom source after exclusive calibration (teacher resumes if paused).
+    wireEngine();
+  }
+
+  function cancelCalibration() {
+    calibrationRef.current?.cancel();
+    calibrationRef.current = null;
+    setCalibrating(false);
+    setCalibrationMessage("Calibration cancelled.");
+    wireEngine();
   }
 
   const hideChrome = (fullscreen || cssImmersive) && !chromeForced;
@@ -339,6 +378,10 @@ export function ClassroomShell() {
       ? `${session.phase}/${session.runningSubstate ?? "quiet"}`
       : session.phase;
   const over = level > settings.thresholds.partner;
+  const sessionActive =
+    session.phase === "running" ||
+    session.phase === "paused" ||
+    session.phase === "requesting";
 
   return (
     <section
@@ -368,8 +411,10 @@ export function ClassroomShell() {
       <div className={styles.statusChip} aria-live="polite">
         <span>
           {activeClass.name} · {phaseLabel}
-          {session.muted ? " · muted" : ""}
+          {session.sfxMuted ? " · sfx off" : ""}
           {settings.useSimulatedInput ? " · sim" : ""}
+          {" · "}
+          {settings.classroomActivity}
         </span>
         <div
           className={`${styles.meter} ${over ? styles.meterOver : ""}`}
@@ -386,20 +431,23 @@ export function ClassroomShell() {
       <TeacherControls
         phase={session.phase}
         fullscreen={hideChrome}
-        muted={session.muted}
+        sfxMuted={session.sfxMuted}
         showSimulator={settings.useSimulatedInput}
         hideChrome={hideChrome}
         onRevealChrome={() => setChromeForced(true)}
         onStart={() => {
           void handleStart();
         }}
-        onPause={() => setSession((prev) => reduceSession(prev, { type: "PAUSE" }))}
+        onPause={handlePause}
         onResume={() => setSession((prev) => reduceSession(prev, { type: "RESUME" }))}
         onEnd={handleEnd}
         onReset={handleReset}
-        onToggleMute={() =>
+        onToggleSfx={() =>
           setSession((prev) =>
-            reduceSession(prev, { type: "SET_MUTED", muted: !prev.muted }),
+            reduceSession(prev, {
+              type: "SET_SFX_MUTED",
+              sfxMuted: !prev.sfxMuted,
+            }),
           )
         }
         onToggleFullscreen={() => {
@@ -417,6 +465,7 @@ export function ClassroomShell() {
       >
         <SettingsPanel
           settings={settings}
+          sessionRunning={sessionActive}
           onChange={persistSettings}
           onClearCalibration={() => persistSettings({ calibration: null })}
           calibrating={calibrating}
@@ -424,6 +473,7 @@ export function ClassroomShell() {
           onStartCalibration={() => {
             void runCalibration();
           }}
+          onCancelCalibration={cancelCalibration}
         />
       </FloatingPanel>
 
@@ -459,8 +509,15 @@ export function ClassroomShell() {
           }}
           onLevelChange={(next) => {
             simSourceRef.current.simulator.setManualLevel(next);
+            const sample: VolumeSample = {
+              t: 0,
+              relative: next,
+              smoothed: next,
+              monoMs: performance.now(),
+              valid: true,
+            };
+            latestSampleRef.current = sample;
             setLevel(next);
-            levelRef.current = next;
           }}
         />
       </FloatingPanel>

@@ -11,11 +11,14 @@ export * from "./volume-math";
 export * from "./simulate";
 export * from "./types";
 export * from "./calibration";
+export * from "./calibration-session";
 export * from "./microphone";
+export * from "./sample-freshness";
 
 /**
  * Orchestrator around a VolumeSource with start-generation guards.
- * stop() during an in-flight start() cancels the pending source.
+ * A cancelled start only stops the VolumeSource instance it awaited —
+ * never a newer source installed via setSource().
  */
 export class DefaultAudioEngine implements AudioEngine {
   private _status: AudioEngineStatus = "idle";
@@ -37,22 +40,28 @@ export class DefaultAudioEngine implements AudioEngine {
   }
 
   setSource(source: VolumeSource): void {
-    this.stop();
+    this.startGeneration += 1;
+    this.unsub?.();
+    this.unsub = null;
+    this.source.stop();
     this.source = source;
     this._status = "idle";
   }
 
   async start(): Promise<void> {
     const gen = ++this.startGeneration;
-    this.stopSourceOnly();
+    const sourceForThisStart = this.source;
+    this.unsub?.();
+    this.unsub = null;
+    sourceForThisStart.stop();
     this._status = "requesting";
     try {
-      await this.source.start();
-      if (gen !== this.startGeneration) {
-        this.source.stop();
+      await sourceForThisStart.start();
+      if (gen !== this.startGeneration || this.source !== sourceForThisStart) {
+        sourceForThisStart.stop();
         return;
       }
-      this.unsub = this.source.subscribe((sample) => {
+      this.unsub = sourceForThisStart.subscribe((sample) => {
         for (const listener of this.listeners) listener(sample);
       });
       this._status = "running";
@@ -65,14 +74,10 @@ export class DefaultAudioEngine implements AudioEngine {
 
   stop(): void {
     this.startGeneration += 1;
-    this.stopSourceOnly();
-    this._status = "stopped";
-  }
-
-  private stopSourceOnly(): void {
     this.unsub?.();
     this.unsub = null;
     this.source.stop();
+    this._status = "stopped";
   }
 
   getLevel(): number | null {
@@ -87,28 +92,42 @@ export class DefaultAudioEngine implements AudioEngine {
 
 export function createSimulatedVolumeSource(
   simulator = new VolumeSimulator({ pattern: "quiet" }),
-): VolumeSource & { simulator: VolumeSimulator } {
+): VolumeSource & { simulator: VolumeSimulator; isSampleValid: () => boolean } {
   let timer: ReturnType<typeof setInterval> | null = null;
   let level: number | null = null;
   let startGeneration = 0;
+  let sampleValid = false;
   const listeners = new Set<(sample: VolumeSample) => void>();
 
-  const source: VolumeSource & { simulator: VolumeSimulator } = {
+  const source: VolumeSource & {
+    simulator: VolumeSimulator;
+    isSampleValid: () => boolean;
+  } = {
     kind: "simulated",
     simulator,
+    isSampleValid() {
+      return sampleValid && timer !== null;
+    },
     async start() {
       const gen = ++startGeneration;
       if (timer) {
         clearInterval(timer);
         timer = null;
       }
-      // Allow stop() during a microtask between await boundaries in tests.
+      sampleValid = false;
+      level = null;
       await Promise.resolve();
       if (gen !== startGeneration) return;
       timer = setInterval(() => {
         const sample = simulator.tick();
-        level = sample.smoothed;
-        for (const listener of listeners) listener(sample);
+        const stamped: VolumeSample = {
+          ...sample,
+          monoMs: performance.now(),
+          valid: true,
+        };
+        level = stamped.smoothed;
+        sampleValid = true;
+        for (const listener of listeners) listener(stamped);
       }, 100);
     },
     stop() {
@@ -118,6 +137,7 @@ export function createSimulatedVolumeSource(
         timer = null;
       }
       level = null;
+      sampleValid = false;
     },
     getLevel() {
       return level;

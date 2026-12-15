@@ -13,7 +13,7 @@ function runSeconds(
   opts: {
     smoothed: number;
     feedbackMode?: "shy" | "gentle" | "sleepy";
-    muted?: boolean;
+    audioValid?: boolean;
     hidden?: boolean;
   },
 ) {
@@ -22,7 +22,7 @@ function runSeconds(
     runningSubstate: "quiet",
     seed: "test-seed",
     nextDiscoveryAtSeconds: 15,
-    muted: opts.muted ?? false,
+    sfxMuted: true,
   });
   let runtime = createGameplayRuntime();
   const settings = {
@@ -30,7 +30,6 @@ function runSeconds(
     feedbackMode: opts.feedbackMode ?? "shy",
     discovery: { firstAppearSeconds: 15, subsequentAppearSeconds: 120 },
   };
-  // 100ms ticks
   const ticks = Math.round(seconds * 10);
   for (let i = 0; i < ticks; i++) {
     const result = tickGameplay({
@@ -40,6 +39,7 @@ function runSeconds(
       nowMonoMs: i * 100,
       runtime,
       roster: listCreatures("forest"),
+      audioValid: opts.audioValid ?? true,
       documentHidden: opts.hidden,
       maxVisible: 6,
     });
@@ -62,18 +62,76 @@ describe("discovery gameplay", () => {
     expect(session.effectiveQuietSeconds).toBe(0);
   });
 
-  it("does not accumulate while muted or hidden", () => {
-    const muted = runSeconds(20, { smoothed: 30, muted: true });
-    expect(muted.session.discoveredIds.length).toBe(0);
+  it("does not accumulate without a valid audio sample (no stale reuse)", () => {
+    const invalid = runSeconds(20, { smoothed: 30, audioValid: false });
+    expect(invalid.session.discoveredIds.length).toBe(0);
+    expect(invalid.session.effectiveQuietSeconds).toBe(0);
+  });
+
+  it("does not accumulate while document is hidden", () => {
     const hidden = runSeconds(20, { smoothed: 30, hidden: true });
     expect(hidden.session.discoveredIds.length).toBe(0);
   });
 
+  it("does not backfill after a gap without valid audio", () => {
+    let session = createSession({
+      phase: "running",
+      seed: "gap",
+      nextDiscoveryAtSeconds: 15,
+    });
+    let runtime = createGameplayRuntime();
+    // 5s valid
+    for (let i = 0; i < 50; i++) {
+      const r = tickGameplay({
+        session,
+        settings: DEFAULT_SETTINGS,
+        smoothed: 30,
+        nowMonoMs: i * 100,
+        runtime,
+        roster: listCreatures("forest"),
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(session.effectiveQuietSeconds).toBeGreaterThan(4);
+    const before = session.effectiveQuietSeconds;
+    // 10s gap invalid (sleep)
+    for (let i = 50; i < 150; i++) {
+      const r = tickGameplay({
+        session,
+        settings: DEFAULT_SETTINGS,
+        smoothed: 30,
+        nowMonoMs: i * 100,
+        runtime,
+        roster: listCreatures("forest"),
+        audioValid: false,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(session.effectiveQuietSeconds).toBe(before);
+    // resume 1s valid — only +1s, not +11s
+    for (let i = 150; i < 160; i++) {
+      const r = tickGameplay({
+        session,
+        settings: DEFAULT_SETTINGS,
+        smoothed: 30,
+        nowMonoMs: i * 100,
+        runtime,
+        roster: listCreatures("forest"),
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(session.effectiveQuietSeconds).toBeGreaterThan(before);
+    expect(session.effectiveQuietSeconds).toBeLessThan(before + 1.2);
+  });
+
   it("hides creatures in shy mode after sustained loudness", () => {
-    // First discover
     let { session, runtime } = runSeconds(15.2, { smoothed: 30, feedbackMode: "shy" });
     expect(session.creatures[0]?.hidden).toBe(false);
-    // Then go loud for >3s
     for (let i = 0; i < 40; i++) {
       const result = tickGameplay({
         session,
@@ -82,13 +140,13 @@ describe("discovery gameplay", () => {
         nowMonoMs: 2000 + i * 100,
         runtime,
         roster: listCreatures("forest"),
+        audioValid: true,
       });
       session = result.session;
       runtime = result.runtime;
     }
     expect(runtime.currentlyLoud).toBe(true);
     expect(session.creatures.every((c) => c.hidden)).toBe(true);
-    // Discoveries are not removed
     expect(session.discoveredIds.length).toBe(1);
   });
 
@@ -111,6 +169,7 @@ describe("discovery gameplay", () => {
         nowMonoMs: 3000 + i * 100,
         runtime,
         roster: listCreatures("forest"),
+        audioValid: true,
       });
       session = result.session;
       runtime = result.runtime;
@@ -124,6 +183,7 @@ describe("discovery gameplay", () => {
         nowMonoMs: 8000 + i * 100,
         runtime,
         roster: listCreatures("forest"),
+        audioValid: true,
       });
       session = result.session;
       runtime = result.runtime;
@@ -138,5 +198,11 @@ describe("discovery gameplay", () => {
     expect(session.discoveredIds.length).toBe(6);
     const motions = new Set(session.creatures.map((c) => c.motion));
     expect(motions.size).toBeGreaterThan(1);
+  });
+
+  it("does not block discovery when sfx is muted", () => {
+    const { session } = runSeconds(15.2, { smoothed: 30 });
+    expect(session.sfxMuted).toBe(true);
+    expect(session.discoveredIds.length).toBe(1);
   });
 });

@@ -49,7 +49,7 @@ export interface SessionState {
   classId: string;
   sceneId: string;
   startedAt: string | null;
-  /** Effective in-band seconds (not over-threshold, not paused/hidden/muted) */
+  /** Effective in-band seconds (valid audio, not over-threshold, not paused/hidden) */
   effectiveQuietSeconds: number;
   /** Seconds of effective time needed before the next discovery */
   nextDiscoveryAtSeconds: number;
@@ -57,7 +57,11 @@ export interface SessionState {
   discoveredIds: string[];
   creatures: SessionCreatureInstance[];
   egg: EggProgress | null;
-  muted: boolean;
+  /**
+   * Sound-effects mute (game audio). Does NOT disable microphone detection.
+   * Default true per PRD (classroom starts without SFX).
+   */
+  sfxMuted: boolean;
   errorCode: string | null;
   errorMessage: string | null;
 }
@@ -76,7 +80,7 @@ export const INITIAL_SESSION: SessionState = {
   discoveredIds: [],
   creatures: [],
   egg: null,
-  muted: true,
+  sfxMuted: true,
   errorCode: null,
   errorMessage: null,
 };

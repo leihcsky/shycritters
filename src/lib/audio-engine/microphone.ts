@@ -12,11 +12,14 @@ export interface MicrophoneVolumeSource extends VolumeSource {
   kind: "microphone";
   getConstraintNotes(): MicrophoneConstraintNotes | null;
   getDeviceId(): string | null;
+  /** True when the latest sample path is suspended / disconnected / not emitting */
+  isSampleValid(): boolean;
 }
 
 export interface CreateMicrophoneOptions {
   getCalibration?: () => VolumeCalibration | null;
   onError?: (error: AudioEngineError) => void;
+  onDeviceId?: (deviceId: string | null) => void;
   sampleIntervalMs?: number;
 }
 
@@ -26,9 +29,42 @@ const REQUESTED_CONSTRAINTS: MediaTrackConstraints = {
   autoGainControl: false,
 };
 
+interface MicGraph {
+  generation: number;
+  stream: MediaStream;
+  audioContext: AudioContext;
+  analyser: AnalyserNode;
+  sourceNode: MediaStreamAudioSourceNode;
+  timer: ReturnType<typeof setInterval> | null;
+  trackEndedHandler: (() => void) | null;
+}
+
+function disposeGraph(graph: MicGraph | null): void {
+  if (!graph) return;
+  if (graph.timer) {
+    clearInterval(graph.timer);
+    graph.timer = null;
+  }
+  if (graph.trackEndedHandler) {
+    for (const track of graph.stream.getTracks()) {
+      track.removeEventListener("ended", graph.trackEndedHandler);
+    }
+    graph.trackEndedHandler = null;
+  }
+  try {
+    graph.sourceNode.disconnect();
+  } catch {
+    /* ignore */
+  }
+  for (const track of graph.stream.getTracks()) {
+    track.stop();
+  }
+  void graph.audioContext.close().catch(() => undefined);
+}
+
 /**
  * Live mic → AnalyserNode RMS → relative volume.
- * Does not record, upload, or connect to speakers.
+ * Each start owns a local graph; a cancelled start only disposes its own graph.
  */
 export function createMicrophoneVolumeSource(
   options: CreateMicrophoneOptions = {},
@@ -37,52 +73,16 @@ export function createMicrophoneVolumeSource(
   const listeners = new Set<(sample: VolumeSample) => void>();
 
   let generation = 0;
-  let stream: MediaStream | null = null;
-  let audioContext: AudioContext | null = null;
-  let analyser: AnalyserNode | null = null;
-  let sourceNode: MediaStreamAudioSourceNode | null = null;
-  let timer: ReturnType<typeof setInterval> | null = null;
+  let active: MicGraph | null = null;
   let smoothed = 0;
   let level: number | null = null;
   let t = 0;
   let constraintNotes: MicrophoneConstraintNotes | null = null;
   let deviceId: string | null = null;
-  let trackEndedHandler: (() => void) | null = null;
+  let sampleValid = false;
 
   function emitError(error: AudioEngineError): void {
     options.onError?.(error);
-  }
-
-  function releaseGraph(): void {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
-    if (trackEndedHandler && stream) {
-      for (const track of stream.getTracks()) {
-        track.removeEventListener("ended", trackEndedHandler);
-      }
-    }
-    trackEndedHandler = null;
-    try {
-      sourceNode?.disconnect();
-    } catch {
-      /* ignore */
-    }
-    sourceNode = null;
-    analyser = null;
-    if (stream) {
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-    }
-    stream = null;
-    if (audioContext) {
-      void audioContext.close().catch(() => undefined);
-    }
-    audioContext = null;
-    level = null;
-    constraintNotes = null;
   }
 
   const source: MicrophoneVolumeSource = {
@@ -96,9 +96,18 @@ export function createMicrophoneVolumeSource(
       return deviceId;
     },
 
+    isSampleValid() {
+      return sampleValid && active !== null;
+    },
+
     async start() {
       const myGen = ++generation;
-      releaseGraph();
+      // Tear down previous published graph only.
+      disposeGraph(active);
+      active = null;
+      level = null;
+      sampleValid = false;
+      constraintNotes = null;
 
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
         const err: AudioEngineError = {
@@ -141,27 +150,17 @@ export function createMicrophoneVolumeSource(
         return;
       }
 
-      stream = media;
       const track = media.getAudioTracks()[0] ?? null;
-      deviceId = track?.getSettings().deviceId ?? null;
-      constraintNotes = {
+      const localDeviceId = track?.getSettings().deviceId ?? null;
+      const localNotes: MicrophoneConstraintNotes = {
         requested: REQUESTED_CONSTRAINTS,
         applied: track?.getSettings() ?? null,
       };
 
-      trackEndedHandler = () => {
-        emitError({
-          code: "disconnected",
-          message: "Microphone disconnected.",
-        });
-        source.stop();
-      };
-      if (track) track.addEventListener("ended", trackEndedHandler);
-
       const Ctx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      audioContext = new Ctx();
+      const audioContext = new Ctx();
       if (audioContext.state === "suspended") {
         try {
           await audioContext.resume();
@@ -169,35 +168,66 @@ export function createMicrophoneVolumeSource(
           /* may stay suspended until gesture */
         }
       }
+
       if (myGen !== generation) {
-        releaseGraph();
+        for (const t of media.getTracks()) t.stop();
+        void audioContext.close().catch(() => undefined);
         return;
       }
 
-      analyser = audioContext.createAnalyser();
+      const analyser = audioContext.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0;
-      sourceNode = audioContext.createMediaStreamSource(media);
+      const sourceNode = audioContext.createMediaStreamSource(media);
       sourceNode.connect(analyser);
-      // Intentionally not connected to destination — no speaker playback.
 
-      const timeDomain = new Float32Array(analyser.fftSize);
+      const graph: MicGraph = {
+        generation: myGen,
+        stream: media,
+        audioContext,
+        analyser,
+        sourceNode,
+        timer: null,
+        trackEndedHandler: null,
+      };
+
+      graph.trackEndedHandler = () => {
+        if (active !== graph) return;
+        sampleValid = false;
+        level = null;
+        emitError({
+          code: "disconnected",
+          message: "Microphone disconnected.",
+        });
+        source.stop();
+      };
+      if (track) track.addEventListener("ended", graph.trackEndedHandler);
+
+      // Publish only after fully ready — cancelled starts never touch `active`.
+      active = graph;
+      deviceId = localDeviceId;
+      constraintNotes = localNotes;
+      options.onDeviceId?.(deviceId);
       smoothed = 0;
       t = 0;
+      sampleValid = audioContext.state !== "suspended";
 
-      timer = setInterval(() => {
-        if (myGen !== generation || !analyser || !audioContext) return;
+      const timeDomain = new Float32Array(analyser.fftSize);
+      graph.timer = setInterval(() => {
+        if (active !== graph || graph.generation !== generation) return;
 
-        if (audioContext.state === "suspended") {
+        if (graph.audioContext.state === "suspended") {
+          sampleValid = false;
+          level = null;
           emitError({
             code: "context-suspended",
             message: "Audio context is suspended. Click Resume or interact with the page.",
           });
-          void audioContext.resume().catch(() => undefined);
+          void graph.audioContext.resume().catch(() => undefined);
           return;
         }
 
-        analyser.getFloatTimeDomainData(timeDomain);
+        graph.analyser.getFloatTimeDomainData(timeDomain);
         let sumSquares = 0;
         let peak = 0;
         for (let i = 0; i < timeDomain.length; i++) {
@@ -219,7 +249,15 @@ export function createMicrophoneVolumeSource(
         );
         smoothed = smoothRelative(smoothed, relative);
         level = smoothed;
-        const sample: VolumeSample = { t, relative, smoothed, dbfs };
+        sampleValid = true;
+        const sample: VolumeSample = {
+          t,
+          relative,
+          smoothed,
+          dbfs,
+          monoMs: performance.now(),
+          valid: true,
+        };
         t += sampleIntervalMs;
         for (const listener of listeners) listener(sample);
       }, sampleIntervalMs);
@@ -227,7 +265,12 @@ export function createMicrophoneVolumeSource(
 
     stop() {
       generation += 1;
-      releaseGraph();
+      const graph = active;
+      active = null;
+      disposeGraph(graph);
+      level = null;
+      sampleValid = false;
+      constraintNotes = null;
     },
 
     getLevel() {

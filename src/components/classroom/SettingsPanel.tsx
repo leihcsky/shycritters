@@ -1,26 +1,35 @@
 "use client";
 
 import type { AppSettings, ClassroomActivity, FeedbackMode } from "@/lib/types";
-import { thresholdsForActivity } from "@/lib/types/settings";
+import {
+  activityLabel,
+  thresholdsForActivity,
+} from "@/lib/types/settings";
 import styles from "./classroom.module.css";
 
 interface SettingsPanelProps {
   settings: AppSettings;
+  sessionRunning: boolean;
   onChange: (patch: Partial<AppSettings>) => void;
   onClearCalibration: () => void;
   calibrating: boolean;
   calibrationMessage: string | null;
   onStartCalibration: () => void;
+  onCancelCalibration: () => void;
 }
 
 export function SettingsPanel({
   settings,
+  sessionRunning,
   onChange,
   onClearCalibration,
   calibrating,
   calibrationMessage,
   onStartCalibration,
+  onCancelCalibration,
 }: SettingsPanelProps) {
+  const limit = settings.thresholds.partner;
+
   return (
     <div>
       <div className={styles.field}>
@@ -55,18 +64,23 @@ export function SettingsPanel({
           <option value="independent">Independent work</option>
           <option value="partner">Partner talk</option>
         </select>
+        <p className={styles.hint}>
+          {activityLabel(settings.classroomActivity)} comfort limit:{" "}
+          <strong>{limit}</strong> (relative 0–100). Volume above this limit
+          starts the noise timer.
+        </p>
       </div>
 
       <div className={styles.field}>
-        <label htmlFor="partner-threshold">
-          Partner threshold (relative 0–100): {settings.thresholds.partner}
+        <label htmlFor="volume-limit">
+          Comfort volume limit: {limit}
         </label>
         <input
-          id="partner-threshold"
+          id="volume-limit"
           type="range"
           min={20}
           max={95}
-          value={settings.thresholds.partner}
+          value={limit}
           onChange={(e) =>
             onChange({
               thresholds: {
@@ -97,8 +111,8 @@ export function SettingsPanel({
           <option value={300}>Every 300s after first</option>
         </select>
         <p className={styles.hint}>
-          First critter still appears after{" "}
-          {settings.discovery.firstAppearSeconds}s of effective volume.
+          First critter appears after {settings.discovery.firstAppearSeconds}s
+          of effective volume.
         </p>
       </div>
 
@@ -117,6 +131,17 @@ export function SettingsPanel({
         <label>
           <input
             type="checkbox"
+            checked={settings.defaultSfxMuted}
+            onChange={(e) => onChange({ defaultSfxMuted: e.target.checked })}
+          />{" "}
+          Mute sound effects by default (does not stop mic detection)
+        </label>
+      </div>
+
+      <div className={styles.field}>
+        <label>
+          <input
+            type="checkbox"
             checked={settings.useSimulatedInput}
             onChange={(e) => onChange({ useSimulatedInput: e.target.checked })}
           />{" "}
@@ -125,17 +150,26 @@ export function SettingsPanel({
       </div>
 
       <div className={styles.field}>
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={onStartCalibration}
-          disabled={calibrating || settings.useSimulatedInput}
-        >
-          {calibrating ? "Calibrating…" : "Calibrate mic (5s quiet + 5s talk)"}
-        </button>
+        {calibrating ? (
+          <button type="button" className={styles.btn} onClick={onCancelCalibration}>
+            Cancel calibration
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={onStartCalibration}
+            disabled={settings.useSimulatedInput}
+          >
+            {sessionRunning
+              ? "Calibrate mic (pauses classroom audio)"
+              : "Calibrate mic (5s quiet + 5s talk)"}
+          </button>
+        )}
         {settings.calibration ? (
           <p className={styles.hint}>
-            Calibration saved {new Date(settings.calibration.capturedAt).toLocaleString()}.{" "}
+            Calibration saved{" "}
+            {new Date(settings.calibration.capturedAt).toLocaleString()}.{" "}
             <button type="button" className={styles.btn} onClick={onClearCalibration}>
               Clear
             </button>

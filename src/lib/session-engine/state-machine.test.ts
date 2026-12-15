@@ -68,4 +68,21 @@ describe("session state machine", () => {
     expect(state.effectiveQuietSeconds).toBe(0);
     expect(state.classId).toBe("c1");
   });
+
+  it("starts discovery after mic grant with sfx muted independently", () => {
+    let state = createSession();
+    state = reduceSession(state, {
+      type: "START",
+      classId: "default",
+      sceneId: "forest",
+      seed: "sfx",
+      sfxMuted: true,
+    });
+    state = reduceSession(state, { type: "MIC_GRANTED" });
+    expect(state.phase).toBe("running");
+    expect(state.sfxMuted).toBe(true);
+    state = reduceSession(state, { type: "SET_SFX_MUTED", sfxMuted: false });
+    expect(state.phase).toBe("running");
+    expect(state.sfxMuted).toBe(false);
+  });
 });
