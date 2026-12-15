@@ -175,21 +175,37 @@ export function createMicrophoneVolumeSource(
         return;
       }
 
-      const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0;
-      const sourceNode = audioContext.createMediaStreamSource(media);
-      sourceNode.connect(analyser);
+      let graph: MicGraph;
+      try {
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0;
+        const sourceNode = audioContext.createMediaStreamSource(media);
+        sourceNode.connect(analyser);
 
-      const graph: MicGraph = {
-        generation: myGen,
-        stream: media,
-        audioContext,
-        analyser,
-        sourceNode,
-        timer: null,
-        trackEndedHandler: null,
-      };
+        graph = {
+          generation: myGen,
+          stream: media,
+          audioContext,
+          analyser,
+          sourceNode,
+          timer: null,
+          trackEndedHandler: null,
+        };
+      } catch (err) {
+        for (const t of media.getTracks()) t.stop();
+        void audioContext.close().catch(() => undefined);
+        if (myGen !== generation) return;
+        const audioError: AudioEngineError = {
+          code: "unknown",
+          message: "Could not initialize microphone audio graph.",
+        };
+        emitError(audioError);
+        throw Object.assign(
+          err instanceof Error ? err : new Error(audioError.message),
+          { audioError },
+        );
+      }
 
       graph.trackEndedHandler = () => {
         if (active !== graph) return;
@@ -212,7 +228,7 @@ export function createMicrophoneVolumeSource(
       t = 0;
       sampleValid = audioContext.state !== "suspended";
 
-      const timeDomain = new Float32Array(analyser.fftSize);
+      const timeDomain = new Float32Array(graph.analyser.fftSize);
       graph.timer = setInterval(() => {
         if (active !== graph || graph.generation !== generation) return;
 

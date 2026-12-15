@@ -18,12 +18,11 @@ export function activityLimit(thresholds: VolumeThresholds): number {
 }
 
 export interface OverThresholdConfig {
-  /** Mild over-threshold continuous duration before trigger (ms) */
+  /** Continuous over-limit duration (includes clear-over) before mild trigger */
   mildMs: number;
-  /** Clear over (+20 units) continuous duration before trigger (ms) */
+  /** Continuous clear-over (+20) duration before clear trigger */
   clearMs: number;
   clearDelta: number;
-  /** Below limit by this amount to start recovery */
   recoverDelta: number;
   recoverMs: number;
 }
@@ -43,14 +42,9 @@ export type PolicyEvent =
   | { type: "skip-accumulate"; reason: "over-threshold" | "recovering-wait" };
 
 /**
- * Pure policy evaluator for one sample tick.
- *
- * Mild and clear over-threshold durations are tracked separately so a brief
- * clear spike after mild noise cannot inherit the mild timer.
- *
- * Over-threshold samples never accumulate Discovery time (even before hide).
- * While recovering (below limit-5 but not yet recovered), samples DO accumulate —
- * the room is already in a comfortable band; we only wait to clear the loud UI.
+ * Mild timer accumulates all continuous time above the comfort limit
+ * (including clear-over). Clear timer only accumulates continuous clear-over.
+ * Either threshold may fire feedback.
  */
 export function evaluateNoiseTick(input: {
   smoothed: number;
@@ -79,43 +73,41 @@ export function evaluateNoiseTick(input: {
   const inRecoverBand =
     input.currentlyLoud && input.smoothed <= limit - config.recoverDelta;
 
-  if (clearOver) {
-    clearOverElapsedMs += input.dtMs;
-    // Clear is also over — do not advance mild as a substitute for clear continuity.
-    mildOverElapsedMs = 0;
-    recoverElapsedMs = 0;
-    events.push({ type: "skip-accumulate", reason: "over-threshold" });
-    if (!input.currentlyLoud && clearOverElapsedMs >= config.clearMs) {
-      events.push({
-        type: "over-triggered",
-        at: clearOverElapsedMs,
-        clear: true,
-      });
-    }
-  } else if (over) {
+  if (over) {
     mildOverElapsedMs += input.dtMs;
-    clearOverElapsedMs = 0;
+    if (clearOver) {
+      clearOverElapsedMs += input.dtMs;
+    } else {
+      clearOverElapsedMs = 0;
+    }
     recoverElapsedMs = 0;
     events.push({ type: "skip-accumulate", reason: "over-threshold" });
-    if (!input.currentlyLoud && mildOverElapsedMs >= config.mildMs) {
-      events.push({
-        type: "over-triggered",
-        at: mildOverElapsedMs,
-        clear: false,
-      });
+
+    if (!input.currentlyLoud) {
+      if (clearOverElapsedMs >= config.clearMs) {
+        events.push({
+          type: "over-triggered",
+          at: clearOverElapsedMs,
+          clear: true,
+        });
+      } else if (mildOverElapsedMs >= config.mildMs) {
+        events.push({
+          type: "over-triggered",
+          at: mildOverElapsedMs,
+          clear: false,
+        });
+      }
     }
   } else if (inRecoverBand) {
     mildOverElapsedMs = 0;
     clearOverElapsedMs = 0;
     recoverElapsedMs += input.dtMs;
-    // Comfortable band during recovery wait — Discovery time accumulates.
     events.push({ type: "accumulate", effectiveMs: input.dtMs });
     if (recoverElapsedMs >= config.recoverMs) {
       events.push({ type: "recovered", at: recoverElapsedMs });
       recoverElapsedMs = 0;
     }
   } else if (input.currentlyLoud) {
-    // Loud UI active but level not yet in recover band (between limit-5 and limit).
     mildOverElapsedMs = 0;
     clearOverElapsedMs = 0;
     recoverElapsedMs = 0;

@@ -205,4 +205,91 @@ describe("discovery gameplay", () => {
     expect(session.sfxMuted).toBe(true);
     expect(session.discoveredIds.length).toBe(1);
   });
+
+  it("resets noise timers on sample interrupt and does not backfill", () => {
+    let session = createSession({
+      phase: "running",
+      seed: "interrupt",
+      nextDiscoveryAtSeconds: 15,
+    });
+    let runtime = createGameplayRuntime();
+    // Build mild over progress
+    for (let i = 0; i < 20; i++) {
+      const r = tickGameplay({
+        session,
+        settings: DEFAULT_SETTINGS,
+        smoothed: 80,
+        nowMonoMs: i * 100,
+        runtime,
+        roster: listCreatures("forest"),
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(runtime.mildOverElapsedMs).toBeGreaterThan(0);
+    // Sample invalid — timers reset, clock re-anchored
+    const gap = tickGameplay({
+      session,
+      settings: DEFAULT_SETTINGS,
+      smoothed: 80,
+      nowMonoMs: 5000,
+      runtime,
+      roster: listCreatures("forest"),
+      audioValid: false,
+    });
+    expect(gap.runtime.mildOverElapsedMs).toBe(0);
+    expect(gap.runtime.clearOverElapsedMs).toBe(0);
+    expect(gap.runtime.recoverElapsedMs).toBe(0);
+  });
+
+  it("resets noise timers when paused and re-anchors on resume", () => {
+    let session = createSession({
+      phase: "running",
+      seed: "pause",
+      nextDiscoveryAtSeconds: 15,
+    });
+    let runtime = createGameplayRuntime();
+    for (let i = 0; i < 15; i++) {
+      const r = tickGameplay({
+        session,
+        settings: DEFAULT_SETTINGS,
+        smoothed: 80,
+        nowMonoMs: i * 100,
+        runtime,
+        roster: listCreatures("forest"),
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(runtime.mildOverElapsedMs).toBeGreaterThan(0);
+
+    session = { ...session, phase: "paused" };
+    const paused = tickGameplay({
+      session,
+      settings: DEFAULT_SETTINGS,
+      smoothed: 80,
+      nowMonoMs: 10_000,
+      runtime,
+      roster: listCreatures("forest"),
+      audioValid: true,
+    });
+    expect(paused.runtime.mildOverElapsedMs).toBe(0);
+    expect(paused.runtime.lastMonoMs).toBe(10_000);
+
+    session = { ...paused.session, phase: "running" };
+    runtime = paused.runtime;
+    const resumed = tickGameplay({
+      session,
+      settings: DEFAULT_SETTINGS,
+      smoothed: 30,
+      nowMonoMs: 20_000,
+      runtime,
+      roster: listCreatures("forest"),
+      audioValid: true,
+    });
+    // clampDeltaMs(10000) => 250ms accumulate only — no 10s backfill
+    expect(resumed.session.effectiveQuietSeconds).toBeLessThan(0.3);
+  });
 });

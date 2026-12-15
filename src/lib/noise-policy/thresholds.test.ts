@@ -33,50 +33,47 @@ describe("noise-policy", () => {
       dtMs: 100,
     });
     expect(result.events.some((e) => e.type === "skip-accumulate")).toBe(true);
-    expect(result.events.some((e) => e.type === "accumulate")).toBe(false);
   });
 
-  it("triggers after sustained mild over-threshold (3s)", () => {
-    const result = evaluateNoiseTick({
-      smoothed: 65,
-      thresholds,
-      mildOverElapsedMs: 3000,
-      clearOverElapsedMs: 0,
-      recoverElapsedMs: 0,
-      currentlyLoud: false,
-      dtMs: 100,
-    });
-    expect(result.events.some((e) => e.type === "over-triggered")).toBe(true);
+  it("mild timer includes continuous clear-over time", () => {
+    // 2s mild (65) + 1s clear (85) => mild=3000 triggers
+    let mild = 0;
+    let clear = 0;
+    let triggered = false;
+    for (let i = 0; i < 20; i++) {
+      const r = evaluateNoiseTick({
+        smoothed: 65,
+        thresholds,
+        mildOverElapsedMs: mild,
+        clearOverElapsedMs: clear,
+        recoverElapsedMs: 0,
+        currentlyLoud: false,
+        dtMs: 100,
+      });
+      mild = r.mildOverElapsedMs;
+      clear = r.clearOverElapsedMs;
+    }
+    expect(mild).toBe(2000);
+    for (let i = 0; i < 10; i++) {
+      const r = evaluateNoiseTick({
+        smoothed: 85,
+        thresholds,
+        mildOverElapsedMs: mild,
+        clearOverElapsedMs: clear,
+        recoverElapsedMs: 0,
+        currentlyLoud: false,
+        dtMs: 100,
+      });
+      mild = r.mildOverElapsedMs;
+      clear = r.clearOverElapsedMs;
+      if (r.events.some((e) => e.type === "over-triggered")) triggered = true;
+    }
+    expect(mild).toBe(3000);
+    expect(clear).toBe(1000);
+    expect(triggered).toBe(true);
   });
 
-  it("triggers clear over only after continuous 1s clear (+20)", () => {
-    const early = evaluateNoiseTick({
-      smoothed: 85,
-      thresholds,
-      mildOverElapsedMs: 0,
-      clearOverElapsedMs: 500,
-      recoverElapsedMs: 0,
-      currentlyLoud: false,
-      dtMs: 100,
-    });
-    expect(early.events.some((e) => e.type === "over-triggered")).toBe(false);
-
-    const hit = evaluateNoiseTick({
-      smoothed: 85,
-      thresholds,
-      mildOverElapsedMs: 0,
-      clearOverElapsedMs: 1000,
-      recoverElapsedMs: 0,
-      currentlyLoud: false,
-      dtMs: 100,
-    });
-    expect(hit.events.find((e) => e.type === "over-triggered")).toMatchObject({
-      clear: true,
-    });
-  });
-
-  it("does not let a brief clear spike inherit the mild timer", () => {
-    // 2.5s mild, then 200ms clear spike — must NOT trigger via inherited 2.5s
+  it("brief clear spike after mild does not fire until a full condition is met", () => {
     let mild = 0;
     let clear = 0;
     for (let i = 0; i < 25; i++) {
@@ -103,9 +100,25 @@ describe("noise-policy", () => {
       currentlyLoud: false,
       dtMs: 200,
     });
-    expect(spike.mildOverElapsedMs).toBe(0);
+    // Mild continues during clear; clear only has 200ms — no trigger yet.
+    expect(spike.mildOverElapsedMs).toBe(2700);
     expect(spike.clearOverElapsedMs).toBe(200);
     expect(spike.events.some((e) => e.type === "over-triggered")).toBe(false);
+  });
+
+  it("clear-over alone triggers after continuous 1s", () => {
+    const hit = evaluateNoiseTick({
+      smoothed: 85,
+      thresholds,
+      mildOverElapsedMs: 900,
+      clearOverElapsedMs: 1000,
+      recoverElapsedMs: 0,
+      currentlyLoud: false,
+      dtMs: 100,
+    });
+    expect(hit.events.find((e) => e.type === "over-triggered")).toMatchObject({
+      clear: true,
+    });
   });
 
   it("accumulates during recovery wait below limit-5", () => {

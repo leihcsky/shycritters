@@ -6,34 +6,48 @@ export type CalibrationPhase = "idle" | "quiet" | "talk" | "done" | "cancelled" 
 export interface CalibrationSessionOptions {
   quietMs?: number;
   talkMs?: number;
+  /** Covers mic permission wait + sampling */
   timeoutMs?: number;
   onPhase?: (phase: CalibrationPhase, message: string) => void;
 }
 
 /**
- * Exclusive mic calibration — caller must stop the classroom engine first
- * so a second getUserMedia stream is never opened in parallel.
+ * Exclusive mic calibration. cancel() always settles the in-flight run() Promise.
+ * Timeout includes getUserMedia authorization; late grants are stopped via mic.stop().
  */
 export class CalibrationSession {
   private mic: MicrophoneVolumeSource | null = null;
   private cancelled = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timeoutId: ReturnType<typeof setTimeout> | null = null;
   private unsub: (() => void) | null = null;
+  /** Settles the current wait (auth or sampling). */
+  private settle: ((result: CalibrationResult) => void) | null = null;
 
   cancel(): void {
     this.cancelled = true;
+    const settle = this.settle;
+    this.settle = null;
     this.cleanup();
+    settle?.({
+      ok: false,
+      reason: "too-few-samples",
+      message: "Calibration cancelled.",
+    });
   }
 
   private cleanup(): void {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
+    if (this.timeoutId) {
+      clearTimeout(this.timeoutId);
+      this.timeoutId = null;
     }
     this.unsub?.();
     this.unsub = null;
     this.mic?.stop();
     this.mic = null;
+  }
+
+  private fail(message: string): CalibrationResult {
+    return { ok: false, reason: "too-few-samples", message };
   }
 
   async run(options: CalibrationSessionOptions = {}): Promise<CalibrationResult> {
@@ -42,75 +56,86 @@ export class CalibrationSession {
     const timeoutMs = options.timeoutMs ?? quietMs + talkMs + 5000;
     this.cancelled = false;
     this.cleanup();
+    this.settle = null;
 
     const backgroundDbfs: number[] = [];
     const speechDbfs: number[] = [];
 
     this.mic = createMicrophoneVolumeSource({
-      onError: (e) => options.onPhase?.("error", e.message),
+      onError: (e) => {
+        options.onPhase?.("error", e.message);
+        const settle = this.settle;
+        this.settle = null;
+        this.cleanup();
+        settle?.(this.fail(e.message));
+      },
     });
 
-    try {
-      options.onPhase?.("quiet", "Stay quiet for 5 seconds…");
-      await this.mic.start();
-      if (this.cancelled) {
+    return new Promise<CalibrationResult>((resolve) => {
+      this.settle = (result) => {
+        options.onPhase?.(
+          result.ok ? "done" : result.message === "Calibration cancelled." ? "cancelled" : "error",
+          result.ok ? "Calibration saved." : result.message,
+        );
+        resolve(result);
+      };
+
+      this.timeoutId = setTimeout(() => {
+        const settle = this.settle;
+        this.settle = null;
         this.cleanup();
-        return {
-          ok: false,
-          reason: "too-few-samples",
-          message: "Calibration cancelled.",
-        };
-      }
+        settle?.(this.fail("Calibration timed out."));
+      }, timeoutMs);
 
-      const deviceId = this.mic.getDeviceId();
-      const started = performance.now();
+      options.onPhase?.("quiet", "Stay quiet for 5 seconds…");
 
-      await new Promise<void>((resolve, reject) => {
-        this.timer = setTimeout(() => {
-          reject(new Error("Calibration timed out."));
-        }, timeoutMs);
+      void (async () => {
+        try {
+          await this.mic!.start();
+        } catch (err) {
+          if (this.cancelled || !this.settle) return;
+          const settle = this.settle;
+          this.settle = null;
+          this.cleanup();
+          settle?.(
+            this.fail(err instanceof Error ? err.message : "Calibration failed."),
+          );
+          return;
+        }
+
+        if (this.cancelled || !this.settle) {
+          // cancel() already settled; mic.stop() releases late grant resources.
+          return;
+        }
+
+        const deviceId = this.mic!.getDeviceId();
+        const started = performance.now();
 
         this.unsub = this.mic!.subscribe((sample) => {
-          if (this.cancelled) {
-            resolve();
-            return;
-          }
+          if (!this.settle) return;
+          if (this.cancelled) return;
           if (sample.dbfs == null || sample.valid === false) return;
+
           const elapsed = performance.now() - started;
           if (elapsed < quietMs) {
             backgroundDbfs.push(sample.dbfs);
             options.onPhase?.("quiet", "Stay quiet…");
-          } else if (elapsed < quietMs + talkMs) {
+            return;
+          }
+          if (elapsed < quietMs + talkMs) {
             speechDbfs.push(sample.dbfs);
             options.onPhase?.("talk", "Speak at a normal classroom volume…");
-          } else {
-            resolve();
+            return;
           }
+
+          const settle = this.settle;
+          this.settle = null;
+          this.cleanup();
+          const result = buildCalibration({ backgroundDbfs, speechDbfs, deviceId });
+          settle?.(result);
         });
-      });
-
-      if (this.cancelled) {
-        this.cleanup();
-        return {
-          ok: false,
-          reason: "too-few-samples",
-          message: "Calibration cancelled.",
-        };
-      }
-
-      this.cleanup();
-      const result = buildCalibration({ backgroundDbfs, speechDbfs, deviceId });
-      options.onPhase?.(
-        result.ok ? "done" : "error",
-        result.ok ? "Calibration saved." : result.message,
-      );
-      return result;
-    } catch (err) {
-      this.cleanup();
-      const message = err instanceof Error ? err.message : "Calibration failed.";
-      options.onPhase?.("error", message);
-      return { ok: false, reason: "too-few-samples", message };
-    }
+      })();
+    });
   }
 }
 

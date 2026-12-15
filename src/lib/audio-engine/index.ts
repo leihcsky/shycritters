@@ -17,8 +17,9 @@ export * from "./sample-freshness";
 
 /**
  * Orchestrator around a VolumeSource with start-generation guards.
- * A cancelled start only stops the VolumeSource instance it awaited —
- * never a newer source installed via setSource().
+ *
+ * Stale start() completions must never stop the current source: a newer
+ * start() on the same VolumeSource instance may already be running.
  */
 export class DefaultAudioEngine implements AudioEngine {
   private _status: AudioEngineStatus = "idle";
@@ -39,6 +40,11 @@ export class DefaultAudioEngine implements AudioEngine {
     return this.source.kind;
   }
 
+  /** Exposed for race tests — current start generation. */
+  getStartGeneration(): number {
+    return this.startGeneration;
+  }
+
   setSource(source: VolumeSource): void {
     this.startGeneration += 1;
     this.unsub?.();
@@ -53,12 +59,17 @@ export class DefaultAudioEngine implements AudioEngine {
     const sourceForThisStart = this.source;
     this.unsub?.();
     this.unsub = null;
+    // Cancel any in-flight start on this source before beginning ours.
     sourceForThisStart.stop();
     this._status = "requesting";
     try {
       await sourceForThisStart.start();
-      if (gen !== this.startGeneration || this.source !== sourceForThisStart) {
-        sourceForThisStart.stop();
+      if (gen !== this.startGeneration) {
+        // Newer start/stop owns the engine. Do not stop — same source may be live.
+        return;
+      }
+      if (this.source !== sourceForThisStart) {
+        // Replaced via setSource (already stopped the old source there).
         return;
       }
       this.unsub = sourceForThisStart.subscribe((sample) => {

@@ -1,28 +1,26 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 1.1（已验证，待复审）**
+Current phase: **Phase 1.1.1（shipped）**
 
 ## Summary
 
-Phase 1.1 targeted fixes after Phase 1 code review: audio start/stop race isolation, sample-freshness gated Discovery timing, separate mild/clear over-threshold timers, exclusive calibration lifecycle, SFX-vs-mic mute semantics, and clearer classroom-activity volume limits.
+Phase 1.1.1 minimal fixes: stale Start epochs must not stop the global engine; same-source start races must not kill the newer start; CalibrationSession.cancel settles run(); calibration only when idle; mild over-timer includes clear-over time; noise/recover timers reset on pause / background / sample gaps.
 
-Architecture and visual direction unchanged. No eggs / codex / habitat work.
+## Phase 1.1.1 checklist
 
-## CI before Phase 1.1
-
-Latest `main` at kickoff: **success** — https://github.com/leihcsky/shycritters/actions/runs/49575181974 (`f307b07`).
-
-## Phase 1.1 fixes
-
-| ID | Fix |
+| Item | Status |
 | --- | --- |
-| P0-01 | `DefaultAudioEngine` cancelled starts only stop the awaited source; mic graphs are generation-local and dispose only themselves |
-| P0-02 | Discovery requires fresh valid samples (`evaluateSampleFreshness`); no stale level reuse; no backfill after gaps |
-| P1-01 | Separate `mildOverElapsedMs` / `clearOverElapsedMs`; clear spike cannot inherit mild timer; recovery band accumulates |
-| P1-02 | `CalibrationSession` exclusive mic; classroom engine stopped first; cancel/timeout/cleanup; device mismatch clears calibration |
-| P1-03 | Default mute = **SFX**; Start + mic grant begins Discovery immediately; PRD updated |
-| P1-04 | Silent/Independent/Partner use distinct comfort limits (35/60/75); UI says “comfort volume limit” |
+| Stale `handleStart` epoch skips `engine.stop()` | Done |
+| `DefaultAudioEngine` stale start does not stop newer same-source start | Done |
+| Mic graph init errors release local stream/context | Done |
+| `CalibrationSession.cancel()` settles `run()` | Done |
+| Timeout covers auth wait; late grant stopped | Done |
+| Calibration disabled while running/paused/requesting | Done |
+| Start blocked while calibrating | Done |
+| Mild timer accumulates all over-limit; clear timer only clear-over | Done |
+| Pause / hidden / invalid sample resets continuous noise timers | Done |
+| Regression tests for races, cancel, mixed noise, pause/gap | Done |
 
 ## Test commands & results
 
@@ -32,34 +30,16 @@ npm run lint && npm run typecheck && npm run test && npm run build
 
 | Check | Result | Notes |
 | --- | --- | --- |
+| typecheck | Pass | Narrowed `CalibrationResult` access in calibration-session tests |
 | lint | Pass | No ESLint warnings or errors |
-| typecheck | Pass | `tsc --noEmit` clean |
-| test | **58 passed** (14 files) | Includes race / freshness / dual-timer / sfx / calibration tests |
-| build | Pass | Next.js 15 static export OK |
+| test | Pass | **15 files, 62 tests** |
+| build | Pass | Next.js 15.5.29 static export |
+| GitHub Actions | Confirm after push | |
 
-## Screenshots
+## Unverified on device
 
-`docs/screenshots/` — refreshed 2026-12-16 after Phase 1.1 UI (comfort limit label, SFX Off, no Unmute):
-
-| File | What |
-| --- | --- |
-| `phase1-idle-scene.png` | Immersive meadow (unchanged from Phase 1) |
-| `phase1-settings.png` | Settings with comfort limit + SFX mute labels |
-| `phase1-sim-discovery.png` | Sim discovery running; SFX Off (no Unmute) |
-
-## Manual / unverified
-
-| Item | Status |
-| --- | --- |
-| Real mic rapid Start/Stop/Start on hardware | Code + unit covered; **device untested** |
-| Calibration cancel mid-flight on device | Unit/session API; **device untested** |
-| Projector / 60-minute / FPS | **Not run** |
-| GitHub Actions after push | Check after this commit lands on `main` |
+Real mic rapid Start/Stop/Start, calibration cancel during permission prompt, projector long-run.
 
 ## Out of scope
 
-Phase 2+ eggs, hatch, full class CRUD, codex, habitat growth.
-
-## Acceptance ask
-
-Please re-review Phase 1.1 fixes above before authorizing Phase 2.
+Phase 2 eggs / hatch / habitat; art redesign.

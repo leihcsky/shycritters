@@ -221,8 +221,12 @@ export function ClassroomShell() {
   }, [session.creatures]);
 
   async function handleStart() {
+    if (calibrating || calibrationRef.current) {
+      setBanner("Finish or cancel microphone calibration before starting.");
+      return;
+    }
+
     setBanner(null);
-    calibrationRef.current?.cancel();
     const epoch = ++startEpochRef.current;
     const seed = `s_${Date.now().toString(36)}`;
     runtimeRef.current = createGameplayRuntime();
@@ -242,13 +246,12 @@ export function ClassroomShell() {
 
     try {
       wireEngine();
+      // Stale epoch must not touch the global engine — a newer Start owns it.
       if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
-        engineRef.current.stop();
         return;
       }
       await engineRef.current.start();
       if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
-        engineRef.current.stop();
         return;
       }
       // Mic granted → Discovery runs immediately (SFX mute is independent).
@@ -294,7 +297,14 @@ export function ClassroomShell() {
 
   function handlePause() {
     setSession((prev) => reduceSession(prev, { type: "PAUSE" }));
-    // Keep mic running but gameplay freezes via phase !== running + freshness pause option.
+    // Reset continuous noise/recover timers and re-anchor clock (no backfill on Resume).
+    runtimeRef.current = {
+      ...runtimeRef.current,
+      mildOverElapsedMs: 0,
+      clearOverElapsedMs: 0,
+      recoverElapsedMs: 0,
+      lastMonoMs: performance.now(),
+    };
   }
 
   async function toggleFullscreen() {
@@ -326,18 +336,12 @@ export function ClassroomShell() {
       return;
     }
 
-    // Never open a second mic while classroom audio is live.
-    const wasRunning =
-      sessionRef.current.phase === "running" ||
-      sessionRef.current.phase === "paused" ||
-      sessionRef.current.phase === "requesting";
-    if (wasRunning) {
-      engineRef.current.stop();
-      latestSampleRef.current = null;
-      if (sessionRef.current.phase === "running") {
-        setSession((prev) => reduceSession(prev, { type: "PAUSE" }));
-      }
-      setCalibrationMessage("Classroom mic paused for calibration…");
+    const phase = sessionRef.current.phase;
+    if (phase === "running" || phase === "paused" || phase === "requesting") {
+      setCalibrationMessage(
+        "End the classroom session before calibrating the microphone.",
+      );
+      return;
     }
 
     calibrationRef.current?.cancel();
@@ -360,7 +364,7 @@ export function ClassroomShell() {
       setCalibrationMessage(result.message);
     }
 
-    // Restore classroom source after exclusive calibration (teacher resumes if paused).
+    // Idle-only calibration — rebind source for the next Start (no Resume gap).
     wireEngine();
   }
 
@@ -436,6 +440,10 @@ export function ClassroomShell() {
         hideChrome={hideChrome}
         onRevealChrome={() => setChromeForced(true)}
         onStart={() => {
+          if (calibrating) {
+            setBanner("Finish or cancel microphone calibration before starting.");
+            return;
+          }
           void handleStart();
         }}
         onPause={handlePause}

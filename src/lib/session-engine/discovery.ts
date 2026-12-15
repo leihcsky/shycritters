@@ -134,7 +134,11 @@ export function tickGameplay(input: {
   const runtime = { ...input.runtime };
 
   if (session.phase !== "running") {
+    // Pause / end: reset continuous noise & recover timers; re-anchor clock (no backfill).
     runtime.lastMonoMs = input.nowMonoMs;
+    runtime.mildOverElapsedMs = 0;
+    runtime.clearOverElapsedMs = 0;
+    runtime.recoverElapsedMs = 0;
     return { session, runtime, events };
   }
 
@@ -147,8 +151,11 @@ export function tickGameplay(input: {
     return { session, runtime, events };
   }
 
-  // No valid sample / background: freeze policy timers, no accumulate, no backfill.
+  // Invalid sample / background: reset continuous timers, re-anchor, no accumulate / backfill.
   if (!input.audioValid || input.documentHidden) {
+    runtime.mildOverElapsedMs = 0;
+    runtime.clearOverElapsedMs = 0;
+    runtime.recoverElapsedMs = 0;
     return { session, runtime, events };
   }
 

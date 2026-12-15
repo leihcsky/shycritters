@@ -159,13 +159,17 @@ export function SettingsPanel({
             type="button"
             className={styles.btn}
             onClick={onStartCalibration}
-            disabled={settings.useSimulatedInput}
+            disabled={settings.useSimulatedInput || sessionRunning}
           >
-            {sessionRunning
-              ? "Calibrate mic (pauses classroom audio)"
-              : "Calibrate mic (5s quiet + 5s talk)"}
+            Calibrate mic (5s quiet + 5s talk)
           </button>
         )}
+        {sessionRunning ? (
+          <p className={styles.hint}>
+            End the classroom session before calibrating. Calibration is disabled
+            while running, paused, or requesting the microphone.
+          </p>
+        ) : null}
         {settings.calibration ? (
           <p className={styles.hint}>
             Calibration saved{" "}
