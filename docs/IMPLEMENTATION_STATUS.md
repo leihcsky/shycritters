@@ -1,102 +1,106 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-15  
-Current phase: **Phase 0B（待验收）**
+Current phase: **Phase 1（待验收）**
 
 ## Summary
 
-Phase 0B foundation is implemented: Next.js static export for Cloudflare Pages, typed module boundaries, manifest-based assets with marked DEV placeholders, immersive classroom UI skeleton, simulated volume input, Vitest coverage for pure logic, and GitHub Actions CI.
+Phase 0B architecture retained. Phase 1 adds live microphone audio, calibration, Discovery gameplay, Shy/Gentle/Sleepy feedback, differentiated CSS creature motions, teacher settings, mute, and fullscreen/CSS immersive mode.
 
-Formal art is **not** complete and is **not** marked done. Placeholders must be replaced via manifests before release.
+Batch 01 prototype art is wired via merged manifests. **Not** production-final art.
 
-## Architecture
+## CI (before Phase 1 work)
+
+Latest `main` CI at kickoff: **success** — https://github.com/leihcsky/shycritters/actions/runs/49570182953 (`ae63944`).
+
+## Architecture (unchanged boundaries)
 
 ```
-src/
-  app/                     # Next.js App Router (static export)
-  components/classroom/    # Immersive shell, scene, teacher controls
-  lib/
-    audio-engine/          # Volume math + simulated source (mic = Phase 1)
-    noise-policy/          # Threshold / over / recover pure policy
-    session-engine/        # idle→requesting→running→paused/… state machine
-    creature-registry/     # Forest six definitions
-    scene-renderer/        # Activity-zone layout helpers
-    class-store/           # Versioned localStorage-backed class/settings
-    demo-engine/           # Stub (Phase 5)
-    share-card/            # Stub (Phase 5)
-    assets/                # Manifest loaders + placeholder factories
-    types/                 # Shared domain types
-public/assets/
-  manifests/               # Scene + creature JSON (swap art without code)
-  placeholders/            # DEV PLACEHOLDER SVGs only
+src/lib/audio-engine/     # mic + simulate + calibration + lifecycle
+src/lib/noise-policy/     # threshold / over / recover
+src/lib/session-engine/   # state machine + discovery tick + feedback
+src/lib/creature-registry/
+src/lib/scene-renderer/
+src/lib/class-store/
+src/components/classroom/ # immersive shell, settings, motions
 ```
 
-**Deploy:** `npm run build` → `out/` → Cloudflare Pages. Config: `next.config.ts` (`output: "export"`), `wrangler.toml`, `public/_headers`.
+No Worker/D1/KV/R2. Static export → Cloudflare Pages.
 
-**Data:** No Worker/D1/KV/R2. Client-only. Settings/classes in versioned localStorage keys; IndexedDB progress wiring reserved for Phase 3.
-
-## Phase 0B checklist
+## Phase 1 checklist
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Repo review / init Next.js + TS | Done | App Router, React 19, Node ≥20 |
-| Cloudflare static deploy config | Done | `output: "export"`, `_headers`, `wrangler.toml` |
-| Module boundaries | Done | audio / noise / session / creatures / scene / class / demo / share |
-| Asset manifests + replaceability | Done | JSON manifests; `placeholder: true` on all current art |
-| Immersive classroom skeleton | Done | Full-bleed scene, floating teacher controls, panels |
-| Simulated volume interface | Done | Patterns + manual slider; no mic |
-| Test framework | Done | Vitest unit tests for pure modules |
-| CI | Done | `.github/workflows/ci.yml` lint/typecheck/test/build |
-| `IMPLEMENTATION_STATUS.md` | Done | This file |
+| Real microphone (getUserMedia + Web Audio) | Done | echoCancellation/NS/AGC requested off; settings inspected |
+| RMS → dBFS → relative 0–100 + 100ms / 300ms smooth | Done | Not labeled as dB SPL |
+| Thresholds + mild/clear over + recover | Done | 3s / 1s(+20) / recover −5 for 2s |
+| Calibration (5s quiet + 5s talk) | Done | Contrast/clipping retry; clear on device mismatch |
+| Engine lifecycle (re-start, cancel during grant, disconnect, release) | Done | Generation tokens; tracks stopped on stop/unmount |
+| Discovery appear / hide / recover | Done | First 15s then 60/120/300; idempotent ids; no score loss |
+| Shy / Gentle / Sleepy | Done | hide / pause motion / rest |
+| Distinct creature motions | Done | walk / hop / bob / fly CSS (not frame animation) |
+| Teacher settings + mute + pause/resume/reset + fullscreen | Done | CSS immersive fallback |
+| Automated tests | Done | See below |
+| Real mic / aspect / fullscreen / long-run tests | Partial | See unverified |
 
-## Explicitly out of scope (not started as full features)
+## Out of scope (not built)
 
-- Phase 1: live `getUserMedia` mic engine, Discovery timing, Shy/Gentle/Sleepy feedback
-- Phase 2: egg / Hatch Mode
-- Phase 3: full class/codex/habitat persistence UX + IndexedDB
-- Phase 4: ocean / starry habitats & full 32 roster
-- Phase 5: Demo walkthrough, share cards, SEO pages beyond home skeleton
-- Phase 6: teacher trials
-
-Stubs exist for `demo-engine` and `share-card` so imports/boundaries are stable.
+- Phase 2 egg / Hatch Mode
+- Phase 3 full class CRUD, codex, habitat growth, IndexedDB
+- Phase 4–6 habitats, demo, SEO pages, teacher trials
 
 ## Test commands & results
 
 ```bash
-npm install
 npm run lint
 npm run typecheck
 npm run test
 npm run build
-# or
-npm run ci
 ```
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| `npm run test` | Pass | 9 files, 28 tests passed (Vitest 2.1.9) |
-| `npm run typecheck` | Pass | `tsc --noEmit` clean |
-| `npm run lint` | Pass | No ESLint warnings or errors |
-| `npm run build` | Pass | Static export to `out/` (4 pages); Next.js 15.5.29 |
+| `npm run test` | Pass | 13 files, **46** tests |
+| `npm run typecheck` | Pass | |
+| `npm run lint` | Pass | |
+| `npm run build` | Pass | Static `out/` |
 
-> Local verification run on Windows 2026-12-15. **Simulated tests ≠ real device / classroom mic tests.**
+Unit coverage includes: volume math, simulator spikes/jitter, noise policy, calibration contrast/clipping, engine start/stop/cancel, discovery timing, shy/gentle/sleepy, no accumulate when muted/hidden/over, distinct motions.
 
-## Placeholders / Batch 01 art
+## Screenshots
 
-- **Batch 01 merged** into schema manifests (`placeholder: false`, `quality` tags retained).
-- Flat inventory: `public/assets/manifest.json`.
-- Schema: `public/assets/manifests/{scenes,creatures,eggs,decor}/`.
-- DEV SVGs under `placeholders/` remain last-resort only.
-- Per `docs/ASSET_QA.md`: meadow is a new background variant; eggs are design variants not hatch stages; env/eggs are low-res sheet cutouts. **Not** final projector-ready art.
+See `docs/screenshots/` (captured from local/dev or static preview when available):
 
-## Open issues / blockers
+| File | What |
+| --- | --- |
+| `phase1-idle-scene.png` | Immersive meadow + empty/session chrome |
+| `phase1-settings.png` | Teacher settings panel |
+| `phase1-sim-discovery.png` | Simulated input path (if captured) |
 
-1. **Formal art not in repo yet** — swap via `public/assets/manifests/**` when delivered.
-2. **Real microphone path** — deferred to Phase 1; Start currently advances via simulated source.
-3. **IndexedDB** — class progress API is in-memory + localStorage; full IDB in Phase 3.
-4. **Projection / FPS validation** — not tested on classroom hardware.
-5. **Agent shell flakiness on Windows** — if CI is green, treat CI as source of truth until local shell is confirmed.
+If a file is missing, treat that capture as **not verified in-agent** and re-capture locally with `npm run dev`.
+
+## Manual / device verification
+
+| Item | Status |
+| --- | --- |
+| Real classroom microphone | **Not verified in this agent environment** |
+| Permission deny / no-device UX on hardware | Code paths covered; **device untested** |
+| Device disconnect mid-session | Handler present; **device untested** |
+| Background tab / sleep (no backfill) | Unit + `visibilityState`; **long sleep untested** |
+| Fullscreen API + CSS fallback | Implemented; **projector untested** |
+| 16:9 / 16:10 / 4:3 / Chromebook / iPad | CSS safe-area + cover scene; **not measured on devices** |
+| Continuous 60-minute run / FPS | **Not run** |
+| Green-on-green contrast of Moss Dragon | **Pending projector QA** (ASSET_QA) |
+| Production art quality | Prototype only — do not mark final |
+
+## Known issues
+
+1. Calibration during an active Discovery session opens a second mic stream briefly — stop/restart session after calibrating if levels look odd.
+2. Default session starts **muted** (PRD); teachers must Unmute for Discovery to accumulate.
+3. Egg / hatch assets exist in repo but are unused until Phase 2.
+4. Class create/rename/delete UI still Phase 3.
+5. Creature motion is CSS transform only (per ASSET_BATCH_01 — no frame animation claimed).
 
 ## Acceptance ask
 
-Please review Phase 0B architecture, UI skeleton, manifests, tests, and CI. Approve before Phase 1 (live audio + Discovery).
+Please review Phase 1 audio + Discovery + feedback + settings on a real mic and classroom display. Approve before Phase 2 (eggs / Hatch Mode).

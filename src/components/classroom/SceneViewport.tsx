@@ -16,6 +16,21 @@ interface SceneViewportProps {
   reducedMotion: boolean;
 }
 
+function motionClass(motion: SessionCreatureInstance["motion"]): string {
+  switch (motion) {
+    case "walk":
+      return styles.motionWalk;
+    case "hop":
+      return styles.motionHop;
+    case "bob":
+      return styles.motionBob;
+    case "fly":
+      return styles.motionFly;
+    default:
+      return styles.motionIdle;
+  }
+}
+
 export function SceneViewport({
   scene,
   creatures,
@@ -38,23 +53,41 @@ export function SceneViewport({
       />
       <div className={styles.sceneTint} />
 
-      {creatures.map((creature) => (
-        <div
-          key={creature.instanceId}
-          className={`${styles.creature} ${creature.hidden ? styles.creatureHidden : ""}`}
-          style={{
-            left: `${creature.x * 100}%`,
-            top: `${creature.y * 100}%`,
-            animationPlayState: reducedMotion ? "paused" : "running",
-          }}
-        >
-          {creature.placeholder ? (
-            <span className={styles.placeholderBadge}>DEV</span>
-          ) : null}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={creature.spriteUrl} alt={creature.name} draggable={false} />
-        </div>
-      ))}
+      {creatures.map((creature) => {
+        const classes = [
+          styles.creature,
+          motionClass(creature.motion),
+          creature.hidden ? styles.creatureHidden : "",
+          creature.motionPaused || reducedMotion ? styles.creaturePaused : "",
+          creature.resting ? styles.creatureResting : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        return (
+          <div
+            key={creature.instanceId}
+            className={classes}
+            style={{
+              left: `${creature.x * 100}%`,
+              top: `${creature.y * 100}%`,
+            }}
+          >
+            {creature.placeholder ? (
+              <span className={styles.placeholderBadge}>DEV</span>
+            ) : null}
+            <div style={{ transform: `scaleX(${creature.facing})` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className={styles.creatureImg}
+                src={creature.spriteUrl}
+                alt={creature.name}
+                draggable={false}
+              />
+            </div>
+          </div>
+        );
+      })}
 
       {scene.occluders.map((occluder) => (
         // eslint-disable-next-line @next/next/no-img-element

@@ -70,17 +70,59 @@
 
 .creature {
   position: absolute;
-  width: clamp(72px, 10vw, 140px);
+  width: clamp(88px, 11vw, 150px);
   height: auto;
-  transform: translate(-50%, -90%);
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
-  animation: creatureBob 3.6s ease-in-out infinite;
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  transform: translate(-50%, -92%);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.3));
+  transition: opacity 0.45s ease, filter 0.35s ease;
+  will-change: transform;
+}
+
+.creatureImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 90%;
+}
+
+.motionWalk .creatureImg {
+  animation: critterWalk 2.8s ease-in-out infinite;
+}
+
+.motionHop .creatureImg {
+  animation: critterHop 1.35s cubic-bezier(0.33, 0.9, 0.4, 1) infinite;
+}
+
+.motionBob .creatureImg {
+  animation: critterBob 2.4s ease-in-out infinite;
+}
+
+.motionFly .creatureImg {
+  animation: critterFly 4.2s ease-in-out infinite;
+}
+
+.motionIdle .creatureImg {
+  animation: critterBob 3.6s ease-in-out infinite;
+}
+
+.creaturePaused .creatureImg {
+  animation-play-state: paused !important;
+}
+
+.creatureResting .creatureImg {
+  animation: critterSleep 3.8s ease-in-out infinite;
+  filter: saturate(0.85) brightness(0.92);
 }
 
 .creatureHidden {
   opacity: 0;
-  transform: translate(-50%, -70%) scale(0.85);
+  pointer-events: none;
+  filter: blur(1px);
+}
+
+.creatureHidden .creatureImg {
+  animation: none;
+  transform: translateY(12%) scale(0.82);
 }
 
 .placeholderBadge {
@@ -247,14 +289,108 @@
   }
 }
 
-@keyframes creatureBob {
+@keyframes critterWalk {
   0%,
   100% {
-    translate: 0 0;
+    transform: translateX(0) rotate(0deg);
+  }
+  25% {
+    transform: translateX(6%) rotate(-2deg);
+  }
+  75% {
+    transform: translateX(-6%) rotate(2deg);
+  }
+}
+
+@keyframes critterHop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  35% {
+    transform: translateY(-18%) scale(0.96, 1.04);
   }
   50% {
-    translate: 0 -6px;
+    transform: translateY(0) scale(1.04, 0.94);
   }
+}
+
+@keyframes critterBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7%);
+  }
+}
+
+@keyframes critterFly {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-1deg);
+  }
+  25% {
+    transform: translate(8%, -10%) rotate(2deg);
+  }
+  50% {
+    transform: translate(0, -4%) rotate(0deg);
+  }
+  75% {
+    transform: translate(-8%, -12%) rotate(-2deg);
+  }
+}
+
+@keyframes critterSleep {
+  0%,
+  100% {
+    transform: translateY(4%) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(6%) rotate(-8deg);
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.field label {
+  font-size: 0.85rem;
+  color: var(--sc-text-muted);
+}
+
+.field select,
+.field input[type="number"] {
+  border-radius: 0.5rem;
+  border: 1px solid var(--sc-panel-border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--sc-text);
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+}
+
+.banner {
+  position: absolute;
+  left: 50%;
+  top: calc(4.75rem + var(--sc-safe-top));
+  transform: translateX(-50%);
+  z-index: 7;
+  max-width: min(28rem, calc(100% - 2rem));
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  background: rgba(80, 28, 22, 0.88);
+  border: 1px solid rgba(255, 180, 160, 0.35);
+  color: #ffe8e2;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.meterOver .meterFill {
+  background: linear-gradient(90deg, #e08a7a, #e6c36a);
 }
 
 @media (max-width: 720px) {

@@ -6,7 +6,15 @@ import {
 } from "@/lib/types";
 
 export type SessionCommand =
-  | { type: "START"; mode?: SessionMode; classId: string; sceneId: string; seed: string }
+  | {
+      type: "START";
+      mode?: SessionMode;
+      classId: string;
+      sceneId: string;
+      seed: string;
+      firstDiscoverySeconds?: number;
+      muted?: boolean;
+    }
   | { type: "MIC_GRANTED" }
   | { type: "MIC_DENIED"; message: string }
   | { type: "PAUSE" }
@@ -15,6 +23,7 @@ export type SessionCommand =
   | { type: "RESET" }
   | { type: "COMPLETE" }
   | { type: "SET_RUNNING_SUBSTATE"; substate: RunningSubstate }
+  | { type: "SET_MUTED"; muted: boolean }
   | { type: "ERROR"; code: string; message: string };
 
 export function createSession(partial?: Partial<SessionState>): SessionState {
@@ -42,6 +51,11 @@ export function reduceSession(
         sceneId: command.sceneId,
         seed: command.seed,
         startedAt: new Date().toISOString(),
+        nextDiscoveryAtSeconds: command.firstDiscoverySeconds ?? 15,
+        muted: command.muted ?? true,
+        creatures: [],
+        discoveredIds: [],
+        effectiveQuietSeconds: 0,
       };
     }
     case "MIC_GRANTED": {
@@ -107,6 +121,9 @@ export function reduceSession(
     case "SET_RUNNING_SUBSTATE": {
       if (state.phase !== "running") return state;
       return { ...state, runningSubstate: command.substate };
+    }
+    case "SET_MUTED": {
+      return { ...state, muted: command.muted };
     }
     case "ERROR": {
       if (state.phase === "paused" || state.phase === "ended") return state;

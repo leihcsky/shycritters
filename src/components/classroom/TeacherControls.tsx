@@ -6,34 +6,43 @@ import styles from "./classroom.module.css";
 interface TeacherControlsProps {
   phase: SessionPhase;
   fullscreen: boolean;
+  muted: boolean;
+  showSimulator: boolean;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
   onEnd: () => void;
   onReset: () => void;
+  onToggleMute: () => void;
   onToggleFullscreen: () => void;
   onOpenSettings: () => void;
   onOpenClass: () => void;
   onOpenSimulator: () => void;
   hideChrome: boolean;
+  onRevealChrome?: () => void;
 }
 
 export function TeacherControls({
   phase,
   fullscreen,
+  muted,
+  showSimulator,
   onStart,
   onPause,
   onResume,
   onEnd,
   onReset,
+  onToggleMute,
   onToggleFullscreen,
   onOpenSettings,
   onOpenClass,
   onOpenSimulator,
   hideChrome,
+  onRevealChrome,
 }: TeacherControlsProps) {
   const running = phase === "running";
   const paused = phase === "paused";
+  const requesting = phase === "requesting";
   const idleLike =
     phase === "idle" || phase === "ended" || phase === "completed" || phase === "error";
 
@@ -47,14 +56,27 @@ export function TeacherControls({
           <button type="button" className={styles.btn} onClick={onOpenSettings}>
             Settings
           </button>
-          <button type="button" className={styles.btn} onClick={onOpenSimulator}>
-            Sim Volume
-          </button>
+          {showSimulator ? (
+            <button type="button" className={styles.btn} onClick={onOpenSimulator}>
+              Sim Volume
+            </button>
+          ) : null}
           <button type="button" className={styles.btn} onClick={onToggleFullscreen}>
             {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
           </button>
         </div>
-      ) : null}
+      ) : (
+        <div className={`${styles.controls} ${styles.controlsTop}`}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={onRevealChrome}
+            aria-label="Show teacher controls"
+          >
+            Controls
+          </button>
+        </div>
+      )}
 
       <div className={styles.controls}>
         {idleLike ? (
@@ -64,6 +86,11 @@ export function TeacherControls({
             onClick={onStart}
           >
             Start
+          </button>
+        ) : null}
+        {requesting ? (
+          <button type="button" className={styles.btn} disabled>
+            Requesting mic…
           </button>
         ) : null}
         {running ? (
@@ -78,6 +105,11 @@ export function TeacherControls({
             onClick={onResume}
           >
             Resume
+          </button>
+        ) : null}
+        {(running || paused || requesting) ? (
+          <button type="button" className={styles.btn} onClick={onToggleMute}>
+            {muted ? "Unmute" : "Mute"}
           </button>
         ) : null}
         {!idleLike ? (

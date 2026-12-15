@@ -45,4 +45,6 @@ export interface VolumeSample {
   relative: number;
   /** Smoothed relative */
   smoothed: number;
+  /** Optional raw dBFS before relative mapping (mic path) */
+  dbfs?: number;
 }

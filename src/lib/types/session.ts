@@ -1,6 +1,5 @@
 /**
  * Session & state-machine types.
- * Phase 0B: structure + pure transitions; live mic / discovery logic arrives in Phase 1+.
  */
 
 export type SessionPhase =
@@ -30,8 +29,15 @@ export interface SessionCreatureInstance {
   /** Normalized scene position */
   x: number;
   y: number;
+  /** Shy mode hide */
   hidden: boolean;
+  /** Sleepy mode rest */
   resting: boolean;
+  /** Gentle mode — pause locomotion */
+  motionPaused: boolean;
+  /** CSS motion class hint from art batch */
+  motion: "walk" | "hop" | "bob" | "fly" | "idle";
+  facing: 1 | -1;
 }
 
 export interface SessionState {
@@ -43,9 +49,15 @@ export interface SessionState {
   classId: string;
   sceneId: string;
   startedAt: string | null;
+  /** Effective in-band seconds (not over-threshold, not paused/hidden/muted) */
   effectiveQuietSeconds: number;
+  /** Seconds of effective time needed before the next discovery */
+  nextDiscoveryAtSeconds: number;
+  /** Ordered unique discoveries this session (idempotent ids) */
+  discoveredIds: string[];
   creatures: SessionCreatureInstance[];
   egg: EggProgress | null;
+  muted: boolean;
   errorCode: string | null;
   errorMessage: string | null;
 }
@@ -60,8 +72,11 @@ export const INITIAL_SESSION: SessionState = {
   sceneId: "forest",
   startedAt: null,
   effectiveQuietSeconds: 0,
+  nextDiscoveryAtSeconds: 15,
+  discoveredIds: [],
   creatures: [],
   egg: null,
+  muted: true,
   errorCode: null,
   errorMessage: null,
 };

@@ -1,4 +1,5 @@
 import type { FeedbackMode } from "./creatures";
+import type { VolumeCalibration } from "@/lib/audio-engine/calibration";
 
 export interface VolumeThresholds {
   /** Relative 0–100 — Silent / Independent / Partner defaults 25 / 40 / 60 */
@@ -21,22 +22,30 @@ export interface HatchTiming {
   hatchModeTargetMinutes: number;
 }
 
+/** Preset classroom activity band — adjusts partner threshold emphasis */
+export type ClassroomActivity = "silent" | "independent" | "partner";
+
 export interface AppSettings {
   version: number;
   feedbackMode: FeedbackMode;
+  classroomActivity: ClassroomActivity;
   thresholds: VolumeThresholds;
   discovery: DiscoveryTiming;
   hatch: HatchTiming;
   fusionEnabled: boolean;
   reducedMotion: boolean;
-  /** Mic starts muted by default per PRD */
+  /** Mic / gameplay starts muted by default per PRD */
   defaultMuted: boolean;
+  /** Dev/testing: use simulated volume instead of microphone */
+  useSimulatedInput: boolean;
+  calibration: VolumeCalibration | null;
   locale: "en";
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   version: 1,
   feedbackMode: "shy",
+  classroomActivity: "independent",
   thresholds: {
     silent: 25,
     independent: 40,
@@ -54,5 +63,20 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fusionEnabled: true,
   reducedMotion: false,
   defaultMuted: true,
+  useSimulatedInput: false,
+  calibration: null,
   locale: "en",
 };
+
+/** Apply activity preset onto thresholds while keeping teacher overrides possible afterward */
+export function thresholdsForActivity(activity: ClassroomActivity): VolumeThresholds {
+  switch (activity) {
+    case "silent":
+      return { silent: 15, independent: 25, partner: 35 };
+    case "partner":
+      return { silent: 30, independent: 50, partner: 75 };
+    case "independent":
+    default:
+      return { silent: 25, independent: 40, partner: 60 };
+  }
+}

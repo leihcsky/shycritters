@@ -1,0 +1,287 @@
+import type { AnimationKind } from "@/lib/types/assets";
+import type { CreatureDefinition, FeedbackMode } from "@/lib/types/creatures";
+import type { AppSettings } from "@/lib/types/settings";
+import type { SessionCreatureInstance, SessionState } from "@/lib/types/session";
+import { evaluateNoiseTick } from "@/lib/noise-policy";
+import { clampDeltaMs } from "./clock";
+import { placeCreature } from "@/lib/scene-renderer";
+
+export type GameplayEvent =
+  | { type: "discovered"; creatureId: string; instanceId: string }
+  | { type: "over-triggered"; clear: boolean }
+  | { type: "recovered" }
+  | { type: "rotated"; removedId: string; addedId: string };
+
+export interface GameplayRuntime {
+  overElapsedMs: number;
+  recoverElapsedMs: number;
+  currentlyLoud: boolean;
+  lastMonoMs: number | null;
+}
+
+export function createGameplayRuntime(): GameplayRuntime {
+  return {
+    overElapsedMs: 0,
+    recoverElapsedMs: 0,
+    currentlyLoud: false,
+    lastMonoMs: null,
+  };
+}
+
+function hashPick(seed: string, salt: string, modulo: number): number {
+  let h = 2166136261;
+  const key = `${seed}:${salt}`;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return modulo <= 0 ? 0 : (h >>> 0) % modulo;
+}
+
+function motionFor(
+  creatureId: string,
+  visualMotion?: AnimationKind,
+): SessionCreatureInstance["motion"] {
+  if (
+    visualMotion === "walk" ||
+    visualMotion === "hop" ||
+    visualMotion === "bob" ||
+    visualMotion === "fly"
+  ) {
+    return visualMotion;
+  }
+  const defaults: Record<string, SessionCreatureInstance["motion"]> = {
+    "leaf-fox": "walk",
+    "moss-dragon": "walk",
+    "cloud-bunny": "hop",
+    "mushroom-sprite": "bob",
+    "sky-chirper": "fly",
+    "firefly-deer": "walk",
+  };
+  return defaults[creatureId] ?? "idle";
+}
+
+export function applyFeedback(
+  creatures: SessionCreatureInstance[],
+  mode: FeedbackMode,
+  loud: boolean,
+): SessionCreatureInstance[] {
+  return creatures.map((c) => {
+    if (!loud) {
+      return { ...c, hidden: false, resting: false, motionPaused: false };
+    }
+    switch (mode) {
+      case "shy":
+        return { ...c, hidden: true, resting: false, motionPaused: false };
+      case "gentle":
+        return { ...c, hidden: false, resting: false, motionPaused: true };
+      case "sleepy":
+        return { ...c, hidden: false, resting: true, motionPaused: true };
+      default:
+        return c;
+    }
+  });
+}
+
+function spawnCreature(input: {
+  def: CreatureDefinition;
+  index: number;
+  seed: string;
+  primaryMotion?: AnimationKind;
+}): SessionCreatureInstance {
+  const pos = placeCreature({
+    creatureId: input.def.id,
+    activityZone: input.def.activityZone,
+    index: input.index,
+    seed: input.seed,
+  });
+  return {
+    instanceId: `${input.def.id}_${input.index}_${hashPick(input.seed, input.def.id, 1e6)}`,
+    creatureId: input.def.id,
+    x: pos.x,
+    y: pos.y,
+    hidden: false,
+    resting: false,
+    motionPaused: false,
+    motion: motionFor(input.def.id, input.primaryMotion),
+    facing: hashPick(input.seed, `face:${input.def.id}`, 2) === 0 ? 1 : -1,
+  };
+}
+
+/**
+ * Pure gameplay tick: noise policy + discovery accumulation + feedback.
+ * Pause / hidden tab / mute skip accumulation and do not backfill.
+ */
+export function tickGameplay(input: {
+  session: SessionState;
+  settings: AppSettings;
+  smoothed: number;
+  nowMonoMs: number;
+  runtime: GameplayRuntime;
+  roster: CreatureDefinition[];
+  documentHidden?: boolean;
+  maxVisible?: number;
+  motionByCreatureId?: Record<string, AnimationKind | undefined>;
+}): { session: SessionState; runtime: GameplayRuntime; events: GameplayEvent[] } {
+  const events: GameplayEvent[] = [];
+  let session = input.session;
+  const runtime = { ...input.runtime };
+
+  if (session.phase !== "running") {
+    runtime.lastMonoMs = input.nowMonoMs;
+    return { session, runtime, events };
+  }
+
+  const rawDt =
+    runtime.lastMonoMs == null ? 0 : input.nowMonoMs - runtime.lastMonoMs;
+  const dtMs = clampDeltaMs(rawDt);
+  runtime.lastMonoMs = input.nowMonoMs;
+
+  if (dtMs <= 0) {
+    return { session, runtime, events };
+  }
+
+  // Background / mute: freeze timers, no accumulate, no backfill on wake.
+  if (session.muted || input.documentHidden) {
+    return { session, runtime, events };
+  }
+
+  const level = input.smoothed;
+  const policy = evaluateNoiseTick({
+    smoothed: level,
+    thresholds: input.settings.thresholds,
+    overElapsedMs: runtime.overElapsedMs,
+    recoverElapsedMs: runtime.recoverElapsedMs,
+    currentlyLoud: runtime.currentlyLoud,
+    dtMs,
+  });
+  runtime.overElapsedMs = policy.overElapsedMs;
+  runtime.recoverElapsedMs = policy.recoverElapsedMs;
+
+  let substate = session.runningSubstate ?? "quiet";
+  let creatures = session.creatures;
+  let effectiveQuietSeconds = session.effectiveQuietSeconds;
+  let nextDiscoveryAtSeconds = session.nextDiscoveryAtSeconds;
+  const discoveredIds = [...session.discoveredIds];
+
+  for (const event of policy.events) {
+    if (event.type === "accumulate") {
+      effectiveQuietSeconds += event.effectiveMs / 1000;
+      substate = runtime.currentlyLoud
+        ? "recovering"
+        : level > input.settings.thresholds.independent
+          ? "pending"
+          : "quiet";
+    }
+    if (event.type === "skip-accumulate") {
+      substate = runtime.currentlyLoud ? "loud" : "pending";
+    }
+    if (event.type === "over-triggered") {
+      runtime.currentlyLoud = true;
+      substate = "loud";
+      creatures = applyFeedback(creatures, input.settings.feedbackMode, true);
+      events.push({ type: "over-triggered", clear: event.clear });
+    }
+    if (event.type === "recovered") {
+      runtime.currentlyLoud = false;
+      substate = "quiet";
+      creatures = applyFeedback(creatures, input.settings.feedbackMode, false);
+      events.push({ type: "recovered" });
+    }
+  }
+
+  const maxVisible = input.maxVisible ?? input.roster.length;
+
+  while (
+    !runtime.currentlyLoud &&
+    effectiveQuietSeconds + 1e-9 >= nextDiscoveryAtSeconds
+  ) {
+    const remaining = input.roster.filter((c) => !discoveredIds.includes(c.id));
+
+    if (remaining.length === 0) {
+      // All unique discoveries done — optional calm rotate when at capacity.
+      if (creatures.length === 0 || creatures.length < maxVisible) break;
+      const pick =
+        input.roster[
+          hashPick(session.seed, `rot:${Math.floor(effectiveQuietSeconds)}`, input.roster.length)
+        ]!;
+      if (creatures.every((c) => c.creatureId !== pick.id)) {
+        const removed = creatures[0]!;
+        const spawned = spawnCreature({
+          def: pick,
+          index: discoveredIds.length + creatures.length,
+          seed: session.seed,
+          primaryMotion: input.motionByCreatureId?.[pick.id],
+        });
+        creatures = applyFeedback(
+          [...creatures.slice(1), spawned],
+          input.settings.feedbackMode,
+          false,
+        );
+        events.push({
+          type: "rotated",
+          removedId: removed.creatureId,
+          addedId: pick.id,
+        });
+      }
+      nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
+      break;
+    }
+
+    const pick =
+      remaining[
+        hashPick(session.seed, `disc:${discoveredIds.length}`, remaining.length)
+      ]!;
+
+    if (discoveredIds.includes(pick.id)) {
+      nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
+      break;
+    }
+
+    discoveredIds.push(pick.id);
+    const spawned = spawnCreature({
+      def: pick,
+      index: discoveredIds.length - 1,
+      seed: session.seed,
+      primaryMotion: input.motionByCreatureId?.[pick.id],
+    });
+
+    if (creatures.length >= maxVisible) {
+      const removed = creatures[0]!;
+      creatures = applyFeedback(
+        [...creatures.slice(1), spawned],
+        input.settings.feedbackMode,
+        false,
+      );
+      events.push({
+        type: "rotated",
+        removedId: removed.creatureId,
+        addedId: pick.id,
+      });
+    } else {
+      creatures = [...creatures, spawned];
+      events.push({
+        type: "discovered",
+        creatureId: pick.id,
+        instanceId: spawned.instanceId,
+      });
+    }
+
+    nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
+  }
+
+  session = {
+    ...session,
+    runningSubstate: substate,
+    effectiveQuietSeconds,
+    nextDiscoveryAtSeconds,
+    discoveredIds,
+    creatures,
+  };
+
+  return { session, runtime, events };
+}
+
+export function initialDiscoveryThreshold(settings: AppSettings): number {
+  return settings.discovery.firstAppearSeconds;
+}
