@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="140" viewBox="0 0 160 140" role="img" aria-label="DEV PLACEHOLDER Cloud Bunny">
+  <ellipse cx="80" cy="120" rx="36" ry="8" fill="#000" opacity="0.1"/>
+  <g fill="#e8eef5">
+    <ellipse cx="80" cy="88" rx="36" ry="30"/>
+    <circle cx="80" cy="58" r="24"/>
+    <ellipse cx="68" cy="28" rx="8" ry="22"/>
+    <ellipse cx="92" cy="28" rx="8" ry="22"/>
+  </g>
+  <circle cx="72" cy="56" r="3" fill="#445"/>
+  <circle cx="90" cy="56" r="3" fill="#445"/>
+  <ellipse cx="80" cy="66" rx="5" ry="3" fill="#d9a0a8"/>
+  <text x="80" y="16" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" fill="#445" opacity="0.7">DEV PLACEHOLDER</text>
+  <text x="80" y="136" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="10" fill="#445" opacity="0.55">Cloud Bunny</text>
+</svg>

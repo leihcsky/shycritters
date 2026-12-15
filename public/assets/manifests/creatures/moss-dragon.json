@@ -1,0 +1,16 @@
+{
+  "id": "moss-dragon",
+  "version": 1,
+  "creatureId": "moss-dragon",
+  "activityZone": "ground",
+  "sprites": {
+    "idle": {
+      "id": "moss-dragon-idle",
+      "url": "/assets/placeholders/creatures/moss-dragon.svg",
+      "placeholder": true,
+      "size": { "width": 160, "height": 140 },
+      "anchor": { "x": 0.5, "y": 0.9 }
+    }
+  },
+  "silhouetteUrl": "/assets/placeholders/creatures/moss-dragon.svg"
+}

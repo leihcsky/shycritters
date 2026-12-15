@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="140" viewBox="0 0 160 140" role="img" aria-label="DEV PLACEHOLDER Leaf Fox">
+  <ellipse cx="80" cy="128" rx="40" ry="8" fill="#000" opacity="0.12"/>
+  <g fill="#d08a4a">
+    <ellipse cx="78" cy="88" rx="42" ry="28"/>
+    <circle cx="118" cy="70" r="22"/>
+    <polygon points="105,50 112,28 122,52"/>
+    <polygon points="125,52 138,30 142,56"/>
+    <ellipse cx="55" cy="108" rx="10" ry="18"/>
+    <ellipse cx="95" cy="110" rx="10" ry="16"/>
+  </g>
+  <circle cx="126" cy="66" r="3" fill="#2a2a2a"/>
+  <text x="80" y="20" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" fill="#5a3a1a" opacity="0.7">DEV PLACEHOLDER</text>
+  <text x="80" y="136" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="10" fill="#5a3a1a" opacity="0.55">Leaf Fox</text>
+</svg>

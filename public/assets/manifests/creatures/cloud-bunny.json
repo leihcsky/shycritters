@@ -1,0 +1,16 @@
+{
+  "id": "cloud-bunny",
+  "version": 1,
+  "creatureId": "cloud-bunny",
+  "activityZone": "low-air",
+  "sprites": {
+    "idle": {
+      "id": "cloud-bunny-idle",
+      "url": "/assets/placeholders/creatures/cloud-bunny.svg",
+      "placeholder": true,
+      "size": { "width": 160, "height": 140 },
+      "anchor": { "x": 0.5, "y": 0.9 }
+    }
+  },
+  "silhouetteUrl": "/assets/placeholders/creatures/cloud-bunny.svg"
+}

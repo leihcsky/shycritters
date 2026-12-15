@@ -1,0 +1,7 @@
+# Cloudflare Pages project config (optional local preview via Wrangler).
+# Deploy: connect repo to Cloudflare Pages with build command `npm run build`
+# and output directory `out`.
+
+name = "shycritters"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "out"

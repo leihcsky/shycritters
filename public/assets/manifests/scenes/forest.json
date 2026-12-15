@@ -1,0 +1,25 @@
+{
+  "id": "forest",
+  "version": 1,
+  "displayName": "Forest Clearing",
+  "habitat": "forest",
+  "background": {
+    "id": "forest-bg",
+    "url": "/assets/placeholders/scenes/forest-bg.svg",
+    "placeholder": true,
+    "size": { "width": 1920, "height": 1080 },
+    "anchor": { "x": 0.5, "y": 0.5 }
+  },
+  "occluders": [
+    {
+      "id": "forest-rock",
+      "url": "/assets/placeholders/scenes/forest-rock.svg",
+      "placeholder": true,
+      "size": { "width": 180, "height": 90 },
+      "anchor": { "x": 0.5, "y": 0.85 },
+      "zIndex": 2
+    }
+  ],
+  "activityZones": ["ground", "low-air", "mid-air", "water-edge"],
+  "budgetHintBytes": 3000000
+}

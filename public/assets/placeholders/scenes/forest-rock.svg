@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="90" viewBox="0 0 180 90" role="img" aria-label="DEV PLACEHOLDER rock occluder">
+  <ellipse cx="90" cy="60" rx="80" ry="28" fill="#000" opacity="0.12"/>
+  <path d="M20 58 C40 28 70 22 95 30 C120 20 150 32 162 55 C140 72 60 78 20 58 Z" fill="#8a8f84"/>
+  <path d="M45 52 C70 38 110 36 140 50 C110 58 70 60 45 52 Z" fill="#a3a89e" opacity="0.7"/>
+  <text x="90" y="54" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="10" fill="#333" opacity="0.5">DEV</text>
+</svg>

@@ -1,0 +1,16 @@
+{
+  "id": "firefly-deer",
+  "version": 1,
+  "creatureId": "firefly-deer",
+  "activityZone": "ground",
+  "sprites": {
+    "idle": {
+      "id": "firefly-deer-idle",
+      "url": "/assets/placeholders/creatures/firefly-deer.svg",
+      "placeholder": true,
+      "size": { "width": 160, "height": 140 },
+      "anchor": { "x": 0.5, "y": 0.9 }
+    }
+  },
+  "silhouetteUrl": "/assets/placeholders/creatures/firefly-deer.svg"
+}

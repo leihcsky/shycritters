@@ -1,0 +1,16 @@
+{
+  "id": "sky-chirper",
+  "version": 1,
+  "creatureId": "sky-chirper",
+  "activityZone": "mid-air",
+  "sprites": {
+    "idle": {
+      "id": "sky-chirper-idle",
+      "url": "/assets/placeholders/creatures/sky-chirper.svg",
+      "placeholder": true,
+      "size": { "width": 160, "height": 140 },
+      "anchor": { "x": 0.5, "y": 0.9 }
+    }
+  },
+  "silhouetteUrl": "/assets/placeholders/creatures/sky-chirper.svg"
+}

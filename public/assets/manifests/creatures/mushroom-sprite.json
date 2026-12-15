@@ -1,0 +1,16 @@
+{
+  "id": "mushroom-sprite",
+  "version": 1,
+  "creatureId": "mushroom-sprite",
+  "activityZone": "ground",
+  "sprites": {
+    "idle": {
+      "id": "mushroom-sprite-idle",
+      "url": "/assets/placeholders/creatures/mushroom-sprite.svg",
+      "placeholder": true,
+      "size": { "width": 160, "height": 140 },
+      "anchor": { "x": 0.5, "y": 0.9 }
+    }
+  },
+  "silhouetteUrl": "/assets/placeholders/creatures/mushroom-sprite.svg"
+}

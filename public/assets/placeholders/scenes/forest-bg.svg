@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="DEV PLACEHOLDER forest background">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b7d6ef"/>
+      <stop offset="55%" stop-color="#d7e8c8"/>
+      <stop offset="100%" stop-color="#8fbf7a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <!-- Far hills  low information density -->
+  <ellipse cx="420" cy="520" rx="380" ry="120" fill="#9ec48a" opacity="0.7"/>
+  <ellipse cx="1100" cy="500" rx="460" ry="140" fill="#8fba7c" opacity="0.65"/>
+  <ellipse cx="1600" cy="540" rx="320" ry="100" fill="#a3c98f" opacity="0.7"/>
+  <!-- Mid tree silhouettes (distant, not face-hugging) -->
+  <g fill="#5f8a55" opacity="0.45">
+    <ellipse cx="260" cy="470" rx="70" ry="110"/>
+    <ellipse cx="520" cy="450" rx="90" ry="140"/>
+    <ellipse cx="1480" cy="460" rx="80" ry="130"/>
+    <ellipse cx="1720" cy="480" rx="60" ry="100"/>
+  </g>
+  <!-- Ground plane -->
+  <path d="M0 640 C400 600 800 680 1200 630 C1500 600 1800 650 1920 620 L1920 1080 L0 1080 Z" fill="#6fa35f"/>
+  <!-- Small pond -->
+  <ellipse cx="640" cy="780" rx="160" ry="50" fill="#6ea8c9" opacity="0.85"/>
+  <ellipse cx="640" cy="780" rx="120" ry="30" fill="#8ec4db" opacity="0.5"/>
+  <!-- DEV watermark -->
+  <text x="48" y="64" font-family="Segoe UI, sans-serif" font-size="28" fill="#1f3b2c" opacity="0.55">DEV PLACEHOLDER  Forest scene</text>
+</svg>
