@@ -1,16 +1,28 @@
 {
   "id": "sky-chirper",
-  "version": 1,
+  "version": 2,
   "creatureId": "sky-chirper",
   "activityZone": "mid-air",
+  "primaryMotion": "fly",
   "sprites": {
     "idle": {
-      "id": "sky-chirper-idle",
-      "url": "/assets/placeholders/creatures/sky-chirper.svg",
-      "placeholder": true,
-      "size": { "width": 160, "height": 140 },
-      "anchor": { "x": 0.5, "y": 0.9 }
+      "id": "sky-chirper",
+      "url": "/assets/critters/sky-chirper.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 35980
+    },
+    "fly": {
+      "id": "sky-chirper",
+      "url": "/assets/critters/sky-chirper.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 35980
     }
   },
-  "silhouetteUrl": "/assets/placeholders/creatures/sky-chirper.svg"
+  "silhouetteUrl": "/assets/critters/sky-chirper.webp"
 }

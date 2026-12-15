@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "habitat": "forest",
+  "items": [
+    {
+      "id": "rock",
+      "version": 1,
+      "unlockOrder": 1,
+      "asset": {
+        "id": "rock",
+        "url": "/assets/environment/rock.webp",
+        "placeholder": false,
+        "size": { "width": 256, "height": 256 },
+        "anchor": { "x": 0.5, "y": 1 },
+        "quality": "sheet-cutout-low-resolution",
+        "bytes": 2918
+      }
+    },
+    {
+      "id": "grass",
+      "version": 1,
+      "unlockOrder": 2,
+      "asset": {
+        "id": "grass",
+        "url": "/assets/environment/grass.webp",
+        "placeholder": false,
+        "size": { "width": 256, "height": 256 },
+        "anchor": { "x": 0.5, "y": 1 },
+        "quality": "sheet-cutout-low-resolution",
+        "bytes": 4870
+      }
+    },
+    {
+      "id": "berry-bush",
+      "version": 1,
+      "unlockOrder": 3,
+      "asset": {
+        "id": "berry-bush",
+        "url": "/assets/environment/berry-bush.webp",
+        "placeholder": false,
+        "size": { "width": 256, "height": 256 },
+        "anchor": { "x": 0.5, "y": 1 },
+        "quality": "sheet-cutout-low-resolution",
+        "bytes": 4988
+      }
+    },
+    {
+      "id": "termite-mound",
+      "version": 1,
+      "unlockOrder": 4,
+      "asset": {
+        "id": "termite-mound",
+        "url": "/assets/environment/termite-mound.webp",
+        "placeholder": false,
+        "size": { "width": 256, "height": 256 },
+        "anchor": { "x": 0.5, "y": 1 },
+        "quality": "sheet-cutout-low-resolution",
+        "bytes": 3332
+      }
+    }
+  ]
+}

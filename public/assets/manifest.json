@@ -1,0 +1,184 @@
+[
+  {
+    "id": "leaf-fox",
+    "path": "/assets/critters/leaf-fox.webp",
+    "width": 512,
+    "height": 512,
+    "anchor": [
+      0.5,
+      0.96875
+    ],
+    "motion": "walk",
+    "bytes": 50546,
+    "quality": "prototype-cutout"
+  },
+  {
+    "id": "moss-dragon",
+    "path": "/assets/critters/moss-dragon.webp",
+    "width": 512,
+    "height": 512,
+    "anchor": [
+      0.5,
+      0.96875
+    ],
+    "motion": "walk",
+    "bytes": 54220,
+    "quality": "prototype-cutout"
+  },
+  {
+    "id": "cloud-bunny",
+    "path": "/assets/critters/cloud-bunny.webp",
+    "width": 512,
+    "height": 512,
+    "anchor": [
+      0.5,
+      0.96875
+    ],
+    "motion": "hop",
+    "bytes": 23202,
+    "quality": "prototype-cutout"
+  },
+  {
+    "id": "mushroom-sprite",
+    "path": "/assets/critters/mushroom-sprite.webp",
+    "width": 512,
+    "height": 512,
+    "anchor": [
+      0.5,
+      0.96875
+    ],
+    "motion": "bob",
+    "bytes": 27782,
+    "quality": "prototype-cutout"
+  },
+  {
+    "id": "sky-chirper",
+    "path": "/assets/critters/sky-chirper.webp",
+    "width": 512,
+    "height": 512,
+    "anchor": [
+      0.5,
+      0.96875
+    ],
+    "motion": "fly",
+    "bytes": 35980,
+    "quality": "prototype-cutout"
+  },
+  {
+    "id": "firefly-deer",
+    "path": "/assets/critters/firefly-deer.webp",
+    "width": 512,
+    "height": 512,
+    "anchor": [
+      0.5,
+      0.96875
+    ],
+    "motion": "walk",
+    "bytes": 44714,
+    "quality": "prototype-cutout"
+  },
+  {
+    "id": "meadow",
+    "path": "/assets/scenes/meadow.webp",
+    "width": 1672,
+    "height": 941,
+    "bytes": 43702,
+    "quality": "new-background-variant"
+  },
+  {
+    "id": "rock",
+    "path": "/assets/environment/rock.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 2918
+  },
+  {
+    "id": "berry-bush",
+    "path": "/assets/environment/berry-bush.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 4988
+  },
+  {
+    "id": "grass",
+    "path": "/assets/environment/grass.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 4870
+  },
+  {
+    "id": "termite-mound",
+    "path": "/assets/environment/termite-mound.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 3332
+  },
+  {
+    "id": "egg-gold",
+    "path": "/assets/eggs/egg-gold.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 4488
+  },
+  {
+    "id": "egg-blue",
+    "path": "/assets/eggs/egg-blue.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 4588
+  },
+  {
+    "id": "egg-star",
+    "path": "/assets/eggs/egg-star.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 4728
+  },
+  {
+    "id": "egg-hatched",
+    "path": "/assets/eggs/egg-hatched.webp",
+    "width": 256,
+    "height": 256,
+    "anchor": [
+      0.5,
+      1
+    ],
+    "quality": "sheet-cutout-low-resolution",
+    "bytes": 9222
+  }
+]

@@ -1,16 +1,28 @@
 {
   "id": "moss-dragon",
-  "version": 1,
+  "version": 2,
   "creatureId": "moss-dragon",
   "activityZone": "ground",
+  "primaryMotion": "walk",
   "sprites": {
     "idle": {
-      "id": "moss-dragon-idle",
-      "url": "/assets/placeholders/creatures/moss-dragon.svg",
-      "placeholder": true,
-      "size": { "width": 160, "height": 140 },
-      "anchor": { "x": 0.5, "y": 0.9 }
+      "id": "moss-dragon",
+      "url": "/assets/critters/moss-dragon.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 54220
+    },
+    "walk": {
+      "id": "moss-dragon",
+      "url": "/assets/critters/moss-dragon.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 54220
     }
   },
-  "silhouetteUrl": "/assets/placeholders/creatures/moss-dragon.svg"
+  "silhouetteUrl": "/assets/critters/moss-dragon.webp"
 }

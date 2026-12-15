@@ -1,6 +1,6 @@
 import type { AssetRef, CreatureVisualManifest, SceneManifest } from "@/lib/types";
 
-/** All Phase 0B visuals are explicitly marked development placeholders. */
+/** DEV SVG stand-ins only — Batch 01 WebP lives in forest-batch01 / manifests. */
 export const PLACEHOLDER_MARK = "DEV_PLACEHOLDER";
 
 export function placeholderAsset(

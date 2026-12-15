@@ -1,12 +1,17 @@
 "use client";
 
-import type { SceneManifest, SessionCreatureInstance } from "@/lib/types";
+import type { AssetQuality, SceneManifest, SessionCreatureInstance } from "@/lib/types";
 import styles from "./classroom.module.css";
 
 interface SceneViewportProps {
   scene: SceneManifest;
   creatures: Array<
-    SessionCreatureInstance & { name: string; spriteUrl: string; placeholder: boolean }
+    SessionCreatureInstance & {
+      name: string;
+      spriteUrl: string;
+      placeholder: boolean;
+      quality?: AssetQuality;
+    }
   >;
   reducedMotion: boolean;
 }
@@ -59,9 +64,10 @@ export function SceneViewport({
           src={occluder.url}
           alt=""
           style={{
-            left: "32%",
-            top: "78%",
+            left: `${(occluder.x ?? 0.32) * 100}%`,
+            top: `${(occluder.y ?? 0.78) * 100}%`,
             zIndex: occluder.zIndex,
+            width: "clamp(64px, 9vw, 128px)",
           }}
           draggable={false}
         />

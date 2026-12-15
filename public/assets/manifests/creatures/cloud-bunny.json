@@ -1,16 +1,28 @@
 {
   "id": "cloud-bunny",
-  "version": 1,
+  "version": 2,
   "creatureId": "cloud-bunny",
   "activityZone": "low-air",
+  "primaryMotion": "hop",
   "sprites": {
     "idle": {
-      "id": "cloud-bunny-idle",
-      "url": "/assets/placeholders/creatures/cloud-bunny.svg",
-      "placeholder": true,
-      "size": { "width": 160, "height": 140 },
-      "anchor": { "x": 0.5, "y": 0.9 }
+      "id": "cloud-bunny",
+      "url": "/assets/critters/cloud-bunny.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 23202
+    },
+    "hop": {
+      "id": "cloud-bunny",
+      "url": "/assets/critters/cloud-bunny.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 23202
     }
   },
-  "silhouetteUrl": "/assets/placeholders/creatures/cloud-bunny.svg"
+  "silhouetteUrl": "/assets/critters/cloud-bunny.webp"
 }

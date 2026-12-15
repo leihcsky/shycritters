@@ -1,0 +1,42 @@
+{
+  "id": "forest-eggs",
+  "version": 1,
+  "variants": {
+    "gold": {
+      "id": "egg-gold",
+      "url": "/assets/eggs/egg-gold.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 4488
+    },
+    "blue": {
+      "id": "egg-blue",
+      "url": "/assets/eggs/egg-blue.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 4588
+    },
+    "star": {
+      "id": "egg-star",
+      "url": "/assets/eggs/egg-star.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 4728
+    },
+    "hatched": {
+      "id": "egg-hatched",
+      "url": "/assets/eggs/egg-hatched.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 9222
+    }
+  }
+}

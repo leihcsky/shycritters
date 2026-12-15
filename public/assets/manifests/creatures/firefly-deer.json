@@ -1,16 +1,28 @@
 {
   "id": "firefly-deer",
-  "version": 1,
+  "version": 2,
   "creatureId": "firefly-deer",
   "activityZone": "ground",
+  "primaryMotion": "walk",
   "sprites": {
     "idle": {
-      "id": "firefly-deer-idle",
-      "url": "/assets/placeholders/creatures/firefly-deer.svg",
-      "placeholder": true,
-      "size": { "width": 160, "height": 140 },
-      "anchor": { "x": 0.5, "y": 0.9 }
+      "id": "firefly-deer",
+      "url": "/assets/critters/firefly-deer.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 44714
+    },
+    "walk": {
+      "id": "firefly-deer",
+      "url": "/assets/critters/firefly-deer.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 44714
     }
   },
-  "silhouetteUrl": "/assets/placeholders/creatures/firefly-deer.svg"
+  "silhouetteUrl": "/assets/critters/firefly-deer.webp"
 }

@@ -6,7 +6,7 @@ import {
   createSimulatedVolumeSource,
   type SimulatedVolumePattern,
 } from "@/lib/audio-engine";
-import { FOREST_SCENE_PLACEHOLDER, creaturePlaceholderVisual } from "@/lib/assets";
+import { getCreatureVisualSync, getForestSceneSync } from "@/lib/assets";
 import { ClassStore } from "@/lib/class-store";
 import { listCreatures } from "@/lib/creature-registry";
 import { placeCreature } from "@/lib/scene-renderer";
@@ -94,19 +94,21 @@ export function ClassroomShell() {
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  const scene = FOREST_SCENE_PLACEHOLDER;
+  const scene = getForestSceneSync();
 
   const viewportCreatures = useMemo(() => {
     const defs = listCreatures("forest");
     return session.creatures.map((instance) => {
       const def = defs.find((c) => c.id === instance.creatureId);
-      const visual = creaturePlaceholderVisual(instance.creatureId);
-      const sprite = visual.sprites.idle!;
+      const visual = getCreatureVisualSync(instance.creatureId);
+      const sprite =
+        visual.sprites[visual.primaryMotion ?? "idle"] ?? visual.sprites.idle!;
       return {
         ...instance,
         name: def?.name ?? instance.creatureId,
         spriteUrl: sprite.url,
         placeholder: sprite.placeholder,
+        quality: sprite.quality,
       };
     });
   }, [session.creatures]);

@@ -81,9 +81,13 @@ npm run ci
 
 > Local verification run on Windows 2026-12-15. **Simulated tests ≠ real device / classroom mic tests.**
 
-## Placeholders
+## Placeholders / Batch 01 art
 
-All current scene/creature visuals are labeled **DEV PLACEHOLDER** in SVG and `placeholder: true` in manifests. They are layout stand-ins only — not approved final character or scene art. Do not treat them as shippable.
+- **Batch 01 merged** into schema manifests (`placeholder: false`, `quality` tags retained).
+- Flat inventory: `public/assets/manifest.json`.
+- Schema: `public/assets/manifests/{scenes,creatures,eggs,decor}/`.
+- DEV SVGs under `placeholders/` remain last-resort only.
+- Per `docs/ASSET_QA.md`: meadow is a new background variant; eggs are design variants not hatch stages; env/eggs are low-res sheet cutouts. **Not** final projector-ready art.
 
 ## Open issues / blockers
 

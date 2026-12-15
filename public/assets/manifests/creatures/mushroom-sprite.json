@@ -1,16 +1,28 @@
 {
   "id": "mushroom-sprite",
-  "version": 1,
+  "version": 2,
   "creatureId": "mushroom-sprite",
   "activityZone": "ground",
+  "primaryMotion": "bob",
   "sprites": {
     "idle": {
-      "id": "mushroom-sprite-idle",
-      "url": "/assets/placeholders/creatures/mushroom-sprite.svg",
-      "placeholder": true,
-      "size": { "width": 160, "height": 140 },
-      "anchor": { "x": 0.5, "y": 0.9 }
+      "id": "mushroom-sprite",
+      "url": "/assets/critters/mushroom-sprite.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 27782
+    },
+    "bob": {
+      "id": "mushroom-sprite",
+      "url": "/assets/critters/mushroom-sprite.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 27782
     }
   },
-  "silhouetteUrl": "/assets/placeholders/creatures/mushroom-sprite.svg"
+  "silhouetteUrl": "/assets/critters/mushroom-sprite.webp"
 }

@@ -1,23 +1,65 @@
 {
   "id": "forest",
-  "version": 1,
-  "displayName": "Forest Clearing",
+  "version": 2,
+  "displayName": "Forest Meadow",
   "habitat": "forest",
   "background": {
-    "id": "forest-bg",
-    "url": "/assets/placeholders/scenes/forest-bg.svg",
-    "placeholder": true,
-    "size": { "width": 1920, "height": 1080 },
-    "anchor": { "x": 0.5, "y": 0.5 }
+    "id": "meadow",
+    "url": "/assets/scenes/meadow.webp",
+    "placeholder": false,
+    "size": { "width": 1672, "height": 941 },
+    "anchor": { "x": 0.5, "y": 0.5 },
+    "quality": "new-background-variant",
+    "bytes": 43702
   },
   "occluders": [
     {
-      "id": "forest-rock",
-      "url": "/assets/placeholders/scenes/forest-rock.svg",
-      "placeholder": true,
-      "size": { "width": 180, "height": 90 },
-      "anchor": { "x": 0.5, "y": 0.85 },
-      "zIndex": 2
+      "id": "grass",
+      "url": "/assets/environment/grass.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 4870,
+      "zIndex": 1,
+      "x": 0.18,
+      "y": 0.82
+    },
+    {
+      "id": "berry-bush",
+      "url": "/assets/environment/berry-bush.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 4988,
+      "zIndex": 2,
+      "x": 0.72,
+      "y": 0.76
+    },
+    {
+      "id": "rock",
+      "url": "/assets/environment/rock.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 2918,
+      "zIndex": 3,
+      "x": 0.38,
+      "y": 0.8
+    },
+    {
+      "id": "termite-mound",
+      "url": "/assets/environment/termite-mound.webp",
+      "placeholder": false,
+      "size": { "width": 256, "height": 256 },
+      "anchor": { "x": 0.5, "y": 1 },
+      "quality": "sheet-cutout-low-resolution",
+      "bytes": 3332,
+      "zIndex": 2,
+      "x": 0.88,
+      "y": 0.84
     }
   ],
   "activityZones": ["ground", "low-air", "mid-air", "water-edge"],

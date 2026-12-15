@@ -1,16 +1,28 @@
 {
   "id": "leaf-fox",
-  "version": 1,
+  "version": 2,
   "creatureId": "leaf-fox",
   "activityZone": "ground",
+  "primaryMotion": "walk",
   "sprites": {
     "idle": {
-      "id": "leaf-fox-idle",
-      "url": "/assets/placeholders/creatures/leaf-fox.svg",
-      "placeholder": true,
-      "size": { "width": 160, "height": 140 },
-      "anchor": { "x": 0.5, "y": 0.9 }
+      "id": "leaf-fox",
+      "url": "/assets/critters/leaf-fox.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 50546
+    },
+    "walk": {
+      "id": "leaf-fox",
+      "url": "/assets/critters/leaf-fox.webp",
+      "placeholder": false,
+      "size": { "width": 512, "height": 512 },
+      "anchor": { "x": 0.5, "y": 0.96875 },
+      "quality": "prototype-cutout",
+      "bytes": 50546
     }
   },
-  "silhouetteUrl": "/assets/placeholders/creatures/leaf-fox.svg"
+  "silhouetteUrl": "/assets/critters/leaf-fox.webp"
 }
