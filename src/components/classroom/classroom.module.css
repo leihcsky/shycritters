@@ -524,6 +524,53 @@
   pointer-events: none;
 }
 
+.habitatDecor {
+  position: absolute;
+  width: clamp(56px, 8vw, 110px);
+  transform: translate(-50%, -85%);
+  pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.25));
+}
+
+.resident {
+  opacity: 0.92;
+  z-index: 2;
+}
+
+.habitatGrownBadge {
+  position: absolute;
+  left: 50%;
+  top: calc(1rem + var(--sc-safe-top));
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-panel-border);
+  color: var(--sc-text-muted);
+  font-size: 0.8rem;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.saveStatus {
+  position: absolute;
+  left: calc(1rem + var(--sc-safe-left));
+  bottom: calc(1rem + var(--sc-safe-bottom));
+  z-index: 5;
+  font-size: 0.75rem;
+  color: var(--sc-text-muted);
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-panel-border);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  backdrop-filter: blur(8px);
+}
+
+.saveStatusError {
+  color: #ffd7d0;
+}
+
 @keyframes sceneDrift {
   from {
     transform: scale(1.02) translate3d(0, 0, 0);
@@ -615,6 +662,28 @@
   color: var(--sc-text);
   padding: 0.45rem 0.55rem;
   font: inherit;
+}
+
+.persistChip {
+  position: absolute;
+  left: calc(1.25rem + var(--sc-safe-left));
+  top: calc(3.25rem + var(--sc-safe-top));
+  z-index: 6;
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-panel-border);
+  backdrop-filter: blur(10px);
+  font-size: 0.8rem;
+  color: var(--sc-text-muted);
+}
+
+.persistChipError {
+  border-color: rgba(255, 180, 160, 0.6);
+  color: #ffe8e2;
 }
 
 .banner {

@@ -24,6 +24,7 @@ export function migrateClassProgress(
     hatches: [],
     habitats: [],
     pendingEgg: null,
+    revision: 0,
   };
 
   if (!raw || typeof raw !== "object") return base;
@@ -46,6 +47,7 @@ export function migrateClassProgress(
     hatches,
     habitats,
     pendingEgg: migratePendingEgg(classId, data.pendingEgg ?? null),
+    revision: Math.max(0, Number((data as { revision?: number }).revision) || 0),
   };
 
   // Backfill residents from Phase 2.1 hatch history (eggId idempotent).
@@ -109,6 +111,10 @@ export function emptyHabitat(classId: string, sceneId: string): HabitatProgress 
     residents: [],
     committedQuietBySeed: {},
   };
+}
+
+export function bumpRevision(progress: ClassProgress): ClassProgress {
+  return { ...progress, revision: (progress.revision ?? 0) + 1 };
 }
 
 function isHatchRecord(value: unknown): value is HatchRecord {
@@ -234,7 +240,11 @@ export function syncResidentsFromHatches(progress: ClassProgress): ClassProgress
   }
 
   if (!changed) return progress;
-  return { ...progress, version: CLASS_PROGRESS_VERSION, habitats };
+  return bumpRevision({
+    ...progress,
+    version: CLASS_PROGRESS_VERSION,
+    habitats,
+  });
 }
 
 /**
@@ -261,11 +271,11 @@ export function applyCompleteHatch(
       source: "hatch",
       sessionSeed: existing.sessionSeed,
     });
-    let next: ClassProgress = {
+    let next: ClassProgress = bumpRevision({
       ...progress,
       discoveries,
       pendingEgg: clearPendingIfMatches(progress.pendingEgg, input.egg.eggId),
-    };
+    });
     next = syncResidentsFromHatches(next);
     return {
       progress: next,
@@ -291,13 +301,13 @@ export function applyCompleteHatch(
     sessionSeed: input.sessionSeed,
   });
 
-  let next: ClassProgress = {
+  let next: ClassProgress = bumpRevision({
     ...progress,
     version: CLASS_PROGRESS_VERSION,
     hatches: [...progress.hatches, record],
     discoveries,
     pendingEgg: clearPendingIfMatches(progress.pendingEgg, input.egg.eggId),
-  };
+  });
   next = syncResidentsFromHatches(next);
 
   return {
@@ -364,11 +374,11 @@ export function applyHabitatGrowth(
   }
 
   return {
-    progress: {
+    progress: bumpRevision({
       ...progress,
       version: CLASS_PROGRESS_VERSION,
       habitats,
-    },
+    }),
     unlockedNow,
     deltaSeconds: delta,
   };

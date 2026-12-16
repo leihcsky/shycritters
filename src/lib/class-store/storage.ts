@@ -14,6 +14,7 @@ import {
   applyCompleteHatch,
   applyHabitatGrowth,
   buildPendingEggSave,
+  bumpRevision,
   classKnownCreatureIds,
   getHabitat,
   migrateClassProgress,
@@ -23,12 +24,21 @@ import {
 import { STORAGE_KEYS } from "./storage-keys";
 import {
   idbDeleteProgress,
-  idbGetProgress,
+  idbGetProgressResult,
   idbPutProgress,
   migrateProgressFromLocalStorage,
+  type MigrationReport,
 } from "./idb-progress";
 
 export { STORAGE_KEYS };
+
+export type PersistStatus = "idle" | "saving" | "saved" | "error";
+export type HydrationStatus =
+  | "pending"
+  | "loading"
+  | "ready"
+  | "error"
+  | "ephemeral";
 
 export interface ClassStoreSnapshot {
   classes: ClassProfile[];
@@ -53,7 +63,8 @@ export function emptyProgress(classId: string): ClassProgress {
 /**
  * In-memory class + progress store.
  * Settings / class list → localStorage.
- * Progress → IndexedDB (single source); tests may inject sync Storage instead.
+ * Progress → IndexedDB with awaited, serialized writes (revision-protected).
+ * Tests may inject sync Storage via setStorageForTests.
  */
 export class ClassStore {
   private classes: ClassProfile[] = [createDefaultClass()];
@@ -64,14 +75,56 @@ export class ClassStore {
   ]);
   private storage: Storage | null =
     typeof localStorage !== "undefined" ? localStorage : null;
-  /** When true, progress writes go only through injected sync Storage (tests). */
   private syncProgressOnly = false;
-  private hydrated = false;
+
+  private hydrationStatus: HydrationStatus = "pending";
+  private hydrationError: string | null = null;
+  private migrationReport: MigrationReport | null = null;
+  private deletedClassIds = new Set<string>();
+  private writeChains = new Map<string, Promise<unknown>>();
+  private persistStatus: PersistStatus = "idle";
+  private persistListeners = new Set<(s: PersistStatus) => void>();
+
   lastProgressError: string | null = null;
+  /** Set when another tab appears to be active (best-effort). */
+  multiTabWarning: string | null = null;
 
   setStorageForTests(storage: Storage | null): void {
     this.storage = storage;
     this.syncProgressOnly = true;
+    this.hydrationStatus = "ready";
+  }
+
+  getHydrationStatus(): HydrationStatus {
+    return this.hydrationStatus;
+  }
+
+  getHydrationError(): string | null {
+    return this.hydrationError;
+  }
+
+  getMigrationReport(): MigrationReport | null {
+    return this.migrationReport;
+  }
+
+  getPersistStatus(): PersistStatus {
+    return this.persistStatus;
+  }
+
+  onPersistStatus(listener: (s: PersistStatus) => void): () => void {
+    this.persistListeners.add(listener);
+    return () => this.persistListeners.delete(listener);
+  }
+
+  private setPersistStatus(status: PersistStatus): void {
+    this.persistStatus = status;
+    for (const listener of this.persistListeners) listener(status);
+  }
+
+  isReadyForMutations(): boolean {
+    return (
+      this.hydrationStatus === "ready" || this.hydrationStatus === "ephemeral"
+    );
   }
 
   loadFromLocalStorage(): void {
@@ -99,37 +152,117 @@ export class ClassStore {
               : DEFAULT_SETTINGS.defaultSfxMuted),
         };
       }
-      // Sync fallback / pre-hydrate: read LS progress if present (legacy).
       for (const profile of this.classes) {
-        const raw = this.storage.getItem(STORAGE_KEYS.progressPrefix + profile.id);
+        const raw = this.storage.getItem(
+          STORAGE_KEYS.progressPrefix + profile.id,
+        );
         if (raw) {
-          this.progress.set(
-            profile.id,
-            migrateClassProgress(profile.id, JSON.parse(raw)),
-          );
+          try {
+            this.progress.set(
+              profile.id,
+              migrateClassProgress(profile.id, JSON.parse(raw)),
+            );
+          } catch {
+            if (!this.progress.has(profile.id)) {
+              this.progress.set(profile.id, emptyProgress(profile.id));
+            }
+          }
         } else if (!this.progress.has(profile.id)) {
           this.progress.set(profile.id, emptyProgress(profile.id));
         }
       }
+      this.detectMultiTab();
     } catch {
       // Corrupt storage — keep defaults.
     }
   }
 
-  /** Prefer IndexedDB progress; migrate once from localStorage. */
-  async hydrateProgress(): Promise<void> {
-    if (this.syncProgressOnly || this.hydrated) return;
-    const ids = this.classes.map((c) => c.id);
-    await migrateProgressFromLocalStorage(ids);
-    for (const classId of ids) {
-      const fromIdb = await idbGetProgress(classId);
-      if (fromIdb) {
-        this.progress.set(classId, syncResidentsFromHatches(fromIdb));
-      } else if (!this.progress.has(classId)) {
-        this.progress.set(classId, emptyProgress(classId));
+  private detectMultiTab(): void {
+    if (!this.storage || typeof window === "undefined") return;
+    try {
+      const key = "shycritters.tabHeartbeat.v1";
+      const now = Date.now();
+      const raw = this.storage.getItem(key);
+      if (raw) {
+        const prev = JSON.parse(raw) as { t: number; id: string };
+        if (now - prev.t < 15_000 && prev.id !== this.tabId) {
+          this.multiTabWarning =
+            "Another Shy Critters tab may be open — progress can conflict.";
+        }
       }
+      this.storage.setItem(
+        key,
+        JSON.stringify({ t: now, id: this.tabId }),
+      );
+    } catch {
+      /* ignore */
     }
-    this.hydrated = true;
+  }
+
+  private tabId =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `tab_${Date.now().toString(36)}`;
+
+  async hydrateProgress(): Promise<{
+    status: HydrationStatus;
+    error?: string;
+    migration?: MigrationReport;
+  }> {
+    if (this.syncProgressOnly) {
+      this.hydrationStatus = "ready";
+      return { status: "ready" };
+    }
+    if (this.hydrationStatus === "ready") {
+      return { status: "ready", migration: this.migrationReport ?? undefined };
+    }
+
+    this.hydrationStatus = "loading";
+    this.hydrationError = null;
+    const ids = this.classes.map((c) => c.id);
+
+    try {
+      const report = await migrateProgressFromLocalStorage(ids);
+      this.migrationReport = report;
+
+      for (const classId of ids) {
+        const result = await idbGetProgressResult(classId);
+        if (!result.ok) {
+          throw new Error(result.error);
+        }
+        if (result.found) {
+          this.progress.set(
+            classId,
+            syncResidentsFromHatches(result.progress),
+          );
+        } else if (!this.progress.has(classId)) {
+          this.progress.set(classId, emptyProgress(classId));
+        }
+      }
+
+      if (report.failed.length > 0) {
+        this.hydrationError = report.failed
+          .map((f) => `${f.classId}: ${f.error}`)
+          .join("; ");
+      }
+
+      this.hydrationStatus = "ready";
+      return {
+        status: "ready",
+        migration: report,
+        error: this.hydrationError ?? undefined,
+      };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : "hydrate failed";
+      this.hydrationError = error;
+      this.hydrationStatus = "error";
+      return { status: "error", error };
+    }
+  }
+
+  /** Enter temporary non-durable mode after hydrate failure (user choice). */
+  enterEphemeralMode(): void {
+    this.hydrationStatus = "ephemeral";
   }
 
   persistMeta(): { ok: boolean; error?: string } {
@@ -149,74 +282,117 @@ export class ClassStore {
     }
   }
 
-  /** @deprecated use persistMeta + persistProgress */
-  persist(): { ok: boolean; error?: string } {
-    const meta = this.persistMeta();
-    if (!meta.ok) return meta;
-    for (const classId of this.progress.keys()) {
-      const p = this.persistProgress(classId);
-      if (!p.ok) return p;
-    }
-    return { ok: true };
+  private setProgress(classId: string, progress: ClassProgress): void {
+    this.progress.set(classId, bumpRevision(progress));
   }
 
-  persistProgress(classId: string): { ok: boolean; error?: string } {
-    const progress = this.getProgress(classId);
-    if (this.syncProgressOnly) {
-      if (!this.storage) {
-        return { ok: false, error: "localStorage unavailable" };
-      }
-      try {
-        this.storage.setItem(
-          STORAGE_KEYS.progressPrefix + classId,
-          JSON.stringify(progress),
-        );
-        this.lastProgressError = null;
-        return { ok: true };
-      } catch (err) {
-        const error = err instanceof Error ? err.message : "save failed";
-        this.lastProgressError = error;
-        return { ok: false, error };
-      }
+  private replaceProgress(classId: string, progress: ClassProgress): void {
+    // Caller already bumped revision via apply* helpers when needed.
+    if (progress.revision == null) {
+      this.progress.set(classId, bumpRevision(progress));
+    } else {
+      this.progress.set(classId, progress);
     }
-
-    // Production: IndexedDB is the progress source of truth (async).
-    void idbPutProgress(progress).then((r) => {
-      if (!r.ok) {
-        this.lastProgressError = r.error ?? "idb save failed";
-      } else {
-        this.lastProgressError = null;
-      }
-    });
-    // Also strip any leftover LS progress key to avoid dual sources.
-    if (this.storage) {
-      try {
-        this.storage.removeItem(STORAGE_KEYS.progressPrefix + classId);
-      } catch {
-        /* ignore */
-      }
-    }
-    return { ok: true };
   }
 
-  /** Await IndexedDB write — used for hatch commit confirmation / retry. */
+  /**
+   * Serialized, awaited progress persist. Never returns ok until the write
+   * settles. Skips deleted classes. Re-writes if memory revision advanced.
+   */
   async persistProgressAsync(
     classId: string,
   ): Promise<{ ok: boolean; error?: string }> {
-    const progress = this.getProgress(classId);
-    if (this.syncProgressOnly) {
-      return this.persistProgress(classId);
+    if (this.deletedClassIds.has(classId)) {
+      return { ok: true };
     }
-    const result = await idbPutProgress(progress);
-    this.lastProgressError = result.ok ? null : (result.error ?? "save failed");
-    if (this.storage) {
-      try {
-        this.storage.removeItem(STORAGE_KEYS.progressPrefix + classId);
-      } catch {
-        /* ignore */
+
+    const run = async (): Promise<{ ok: boolean; error?: string }> => {
+      this.setPersistStatus("saving");
+      // Loop until the snapshot we wrote matches current revision.
+      for (let attempt = 0; attempt < 8; attempt++) {
+        if (this.deletedClassIds.has(classId)) {
+          this.setPersistStatus("saved");
+          return { ok: true };
+        }
+        const snapshot = this.getProgress(classId);
+        const revision = snapshot.revision ?? 0;
+
+        let result: { ok: boolean; error?: string };
+        if (this.syncProgressOnly) {
+          result = this.persistProgressSync(classId, snapshot);
+        } else {
+          result = await idbPutProgress(snapshot);
+        }
+
+        if (!result.ok) {
+          this.lastProgressError = result.error ?? "save failed";
+          this.setPersistStatus("error");
+          return result;
+        }
+
+        const current = this.progress.get(classId);
+        if ((current?.revision ?? 0) === revision) {
+          this.lastProgressError = null;
+          this.setPersistStatus("saved");
+          return { ok: true };
+        }
+        // Newer mutation landed — write again.
       }
+      this.lastProgressError = "persist churn exceeded";
+      this.setPersistStatus("error");
+      return { ok: false, error: this.lastProgressError };
+    };
+
+    const prev = this.writeChains.get(classId) ?? Promise.resolve();
+    const chained = prev.then(run, run);
+    this.writeChains.set(
+      classId,
+      chained.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return chained;
+  }
+
+  private persistProgressSync(
+    classId: string,
+    progress: ClassProgress,
+  ): { ok: boolean; error?: string } {
+    if (!this.storage) {
+      return { ok: false, error: "localStorage unavailable" };
     }
-    return result;
+    try {
+      this.storage.setItem(
+        STORAGE_KEYS.progressPrefix + classId,
+        JSON.stringify(progress),
+      );
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "save failed",
+      };
+    }
+  }
+
+  /**
+   * @deprecated Prefer persistProgressAsync. Sync path only valid in tests /
+   * ephemeral mode — production callers must await.
+   */
+  persistProgress(classId: string): { ok: boolean; error?: string } {
+    if (this.syncProgressOnly || this.hydrationStatus === "ephemeral") {
+      return this.persistProgressSync(classId, this.getProgress(classId));
+    }
+    // Fire-and-forget is intentionally NOT used — return not-ok to force await.
+    return {
+      ok: false,
+      error: "persistProgressAsync required for durable IndexedDB writes",
+    };
+  }
+
+  persist(): { ok: boolean; error?: string } {
+    return this.persistMeta();
   }
 
   snapshot(): ClassStoreSnapshot {
@@ -244,7 +420,12 @@ export class ClassStore {
     this.persistMeta();
   }
 
-  createClass(name: string): ClassProfile | { error: string } {
+  async createClass(
+    name: string,
+  ): Promise<ClassProfile | { error: string }> {
+    if (!this.isReadyForMutations()) {
+      return { error: "Progress is still loading — try again shortly." };
+    }
     if (this.classes.length >= SUGGESTED_CLASS_LIMIT) {
       return { error: `Suggested limit is ${SUGGESTED_CLASS_LIMIT} classes` };
     }
@@ -255,36 +436,66 @@ export class ClassStore {
       createdAt: now,
       updatedAt: now,
     };
+    this.deletedClassIds.delete(profile.id);
     this.classes.push(profile);
     this.progress.set(profile.id, emptyProgress(profile.id));
-    this.persistMeta();
-    this.persistProgress(profile.id);
+    const meta = this.persistMeta();
+    if (!meta.ok) {
+      this.classes = this.classes.filter((c) => c.id !== profile.id);
+      this.progress.delete(profile.id);
+      return { error: meta.error ?? "Could not save class list." };
+    }
+    const progress = await this.persistProgressAsync(profile.id);
+    if (!progress.ok) {
+      return { error: progress.error ?? "Could not save class progress." };
+    }
     return profile;
   }
 
-  renameClass(id: string, name: string): boolean {
+  renameClass(id: string, name: string): { ok: boolean; error?: string } {
     const profile = this.classes.find((c) => c.id === id);
-    if (!profile) return false;
+    if (!profile) return { ok: false, error: "Class not found." };
+    const previous = profile.name;
     profile.name = name.trim() || profile.name;
     profile.updatedAt = new Date().toISOString();
-    this.persistMeta();
-    return true;
+    const meta = this.persistMeta();
+    if (!meta.ok) {
+      profile.name = previous;
+      return { ok: false, error: meta.error };
+    }
+    return { ok: true };
   }
 
-  setActiveClass(id: string): boolean {
-    if (!this.classes.some((c) => c.id === id)) return false;
+  setActiveClass(id: string): { ok: boolean; error?: string } {
+    if (!this.isReadyForMutations()) {
+      return { ok: false, error: "Progress is still loading." };
+    }
+    if (!this.classes.some((c) => c.id === id)) {
+      return { ok: false, error: "Class not found." };
+    }
     this.activeClassId = id;
-    this.persistMeta();
-    return true;
+    const meta = this.persistMeta();
+    if (!meta.ok) return { ok: false, error: meta.error };
+    this.detectMultiTab();
+    return { ok: true };
   }
 
-  deleteClass(id: string): boolean {
-    if (id === DEFAULT_CLASS_ID) return false;
-    if (!this.classes.some((c) => c.id === id)) return false;
+  async deleteClass(id: string): Promise<{ ok: boolean; error?: string }> {
+    if (id === DEFAULT_CLASS_ID) {
+      return { ok: false, error: "Cannot delete the default class." };
+    }
+    if (!this.classes.some((c) => c.id === id)) {
+      return { ok: false, error: "Class not found." };
+    }
+    this.deletedClassIds.add(id);
     this.classes = this.classes.filter((c) => c.id !== id);
     this.progress.delete(id);
     if (this.activeClassId === id) {
       this.activeClassId = DEFAULT_CLASS_ID;
+    }
+    const meta = this.persistMeta();
+    if (!meta.ok) {
+      return { ok: false, error: meta.error };
     }
     if (this.storage) {
       try {
@@ -293,9 +504,25 @@ export class ClassStore {
         /* ignore */
       }
     }
-    void idbDeleteProgress(id);
-    this.persistMeta();
-    return true;
+    if (!this.syncProgressOnly) {
+      const del = await idbDeleteProgress(id);
+      if (!del.ok) {
+        return {
+          ok: false,
+          error: del.error ?? "Class removed locally but IndexedDB delete failed.",
+        };
+      }
+    } else if (this.storage) {
+      try {
+        this.storage.removeItem(STORAGE_KEYS.progressPrefix + id);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "delete failed",
+        };
+      }
+    }
+    return { ok: true };
   }
 
   getProgress(classId: string): ClassProgress {
@@ -316,33 +543,35 @@ export class ClassStore {
     return getHabitat(this.getProgress(classId), sceneId);
   }
 
-  savePendingEgg(input: {
+  async savePendingEgg(input: {
     classId: string;
     sceneId: string;
     sessionSeed: string;
     mode: Extract<SessionMode, "discovery" | "hatch">;
     egg: EggProgress;
-  }): { ok: boolean; error?: string; pending: PendingEggSave } {
+  }): Promise<{ ok: boolean; error?: string; pending: PendingEggSave }> {
     const pending = buildPendingEggSave(input);
     const current = this.getProgress(input.classId);
-    this.progress.set(input.classId, { ...current, pendingEgg: pending });
-    const result = this.persistProgress(input.classId);
+    this.replaceProgress(input.classId, bumpRevision({ ...current, pendingEgg: pending }));
+    const result = await this.persistProgressAsync(input.classId);
     return { ...result, pending };
   }
 
-  clearPendingEgg(classId: string): { ok: boolean; error?: string } {
+  async clearPendingEgg(
+    classId: string,
+  ): Promise<{ ok: boolean; error?: string }> {
     const current = this.getProgress(classId);
-    this.progress.set(classId, { ...current, pendingEgg: null });
-    return this.persistProgress(classId);
+    this.replaceProgress(
+      classId,
+      bumpRevision({ ...current, pendingEgg: null }),
+    );
+    return this.persistProgressAsync(classId);
   }
 
-  /**
-   * Discard unfinished egg — only clears when eggId matches (or any if omitted).
-   */
-  discardPendingEgg(
+  async discardPendingEgg(
     classId: string,
     eggId?: string,
-  ): { ok: boolean; error?: string; cleared: boolean } {
+  ): Promise<{ ok: boolean; error?: string; cleared: boolean }> {
     const current = this.getProgress(classId);
     if (!current.pendingEgg) {
       return { ok: true, cleared: false };
@@ -350,50 +579,34 @@ export class ClassStore {
     if (eggId && current.pendingEgg.egg.eggId !== eggId) {
       return { ok: true, cleared: false };
     }
-    this.progress.set(classId, { ...current, pendingEgg: null });
-    const result = this.persistProgress(classId);
+    this.replaceProgress(
+      classId,
+      bumpRevision({ ...current, pendingEgg: null }),
+    );
+    const result = await this.persistProgressAsync(classId);
     return { ...result, cleared: result.ok };
   }
 
-  recordDiscovery(
+  async recordDiscovery(
     classId: string,
     entry: DiscoveredCreature,
-  ): { ok: boolean; error?: string } {
+  ): Promise<{ ok: boolean; error?: string }> {
     const current = this.getProgress(classId);
     if (current.discoveries.some((d) => d.creatureId === entry.creatureId)) {
       return { ok: true };
     }
-    this.progress.set(classId, {
-      ...current,
-      discoveries: [...current.discoveries, entry],
-    });
-    return this.persistProgress(classId);
+    this.replaceProgress(
+      classId,
+      bumpRevision({
+        ...current,
+        discoveries: [...current.discoveries, entry],
+      }),
+    );
+    return this.persistProgressAsync(classId);
   }
 
-  completeHatch(input: {
-    classId: string;
-    egg: EggProgress;
-    sceneId: string;
-    sessionSeed: string;
-  }): CompleteHatchResult & { persistOk?: boolean; persistError?: string } {
-    const current = this.getProgress(input.classId);
-    const { progress, result } = applyCompleteHatch(current, input);
-    this.progress.set(input.classId, progress);
-    const persisted = this.persistProgress(input.classId);
-    if (!persisted.ok) {
-      return {
-        ok: false,
-        error: persisted.error ?? "save failed",
-        persistOk: false,
-        persistError: persisted.error,
-      };
-    }
-    if (!result.ok) return result;
-    return { ...result, persistOk: true };
-  }
-
-  /** Awaited hatch commit for UI retry path. */
-  async completeHatchAsync(input: {
+  /** Durable hatch commit — always awaits IndexedDB (or test storage). */
+  async completeHatch(input: {
     classId: string;
     egg: EggProgress;
     sceneId: string;
@@ -401,7 +614,7 @@ export class ClassStore {
   }): Promise<CompleteHatchResult & { persistOk?: boolean; persistError?: string }> {
     const current = this.getProgress(input.classId);
     const { progress, result } = applyCompleteHatch(current, input);
-    this.progress.set(input.classId, progress);
+    this.replaceProgress(input.classId, progress);
     const persisted = await this.persistProgressAsync(input.classId);
     if (!persisted.ok) {
       return {
@@ -415,22 +628,28 @@ export class ClassStore {
     return { ...result, persistOk: true };
   }
 
-  commitHabitatGrowth(input: {
+  /** Alias kept for UI retry path. */
+  completeHatchAsync = this.completeHatch.bind(this);
+
+  async commitHabitatGrowth(input: {
     classId: string;
     sceneId: string;
     sessionSeed: string;
     effectiveQuietSeconds: number;
     decorOrder: string[];
-  }): {
+  }): Promise<{
     ok: boolean;
     error?: string;
     unlockedNow: string[];
     deltaSeconds: number;
-  } {
+  }> {
     const current = this.getProgress(input.classId);
     const grown = applyHabitatGrowth(current, input);
-    this.progress.set(input.classId, grown.progress);
-    const persisted = this.persistProgress(input.classId);
+    if (grown.deltaSeconds <= 0 && grown.unlockedNow.length === 0) {
+      return { ok: true, unlockedNow: [], deltaSeconds: 0 };
+    }
+    this.replaceProgress(input.classId, grown.progress);
+    const persisted = await this.persistProgressAsync(input.classId);
     return {
       ok: persisted.ok,
       error: persisted.error,

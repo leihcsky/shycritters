@@ -230,12 +230,12 @@ describe("ClassStore hatch persistence", () => {
     return { memory, fakeStorage };
   }
 
-  it("autosaves pending egg and restores after reload", () => {
+  it("autosaves pending egg and restores after reload", async () => {
     const { memory, fakeStorage } = memoryStorage();
     const store = new ClassStore();
     store.setStorageForTests(fakeStorage);
     const egg = sampleEgg({ effectiveSeconds: 55, stagePercent: 20 });
-    const saved = store.savePendingEgg({
+    const saved = await store.savePendingEgg({
       classId: "default",
       sceneId: "forest",
       sessionSeed: "persist-seed",
@@ -254,20 +254,19 @@ describe("ClassStore hatch persistence", () => {
     expect(pending?.mode).toBe("hatch");
   });
 
-  it("End → Discard → Refresh does not resurrect discarded egg", () => {
+  it("End → Discard → Refresh does not resurrect discarded egg", async () => {
     const { fakeStorage } = memoryStorage();
     const store = new ClassStore();
     store.setStorageForTests(fakeStorage);
     const egg = sampleEgg({ eggId: "egg_discard" });
-    store.savePendingEgg({
+    await store.savePendingEgg({
       classId: "default",
       sceneId: "forest",
       sessionSeed: "s",
       mode: "discovery",
       egg,
     });
-    // Simulate End keeping pending, then Discard
-    const discarded = store.discardPendingEgg("default", "egg_discard");
+    const discarded = await store.discardPendingEgg("default", "egg_discard");
     expect(discarded.ok).toBe(true);
     expect(discarded.cleared).toBe(true);
 
@@ -277,17 +276,17 @@ describe("ClassStore hatch persistence", () => {
     expect(reloaded.getPendingEgg("default")).toBeNull();
   });
 
-  it("completeHatch is idempotent across store calls", () => {
+  it("completeHatch is idempotent across store calls", async () => {
     const store = new ClassStore();
     store.setStorageForTests(memoryStorage().fakeStorage);
     const egg = sampleEgg({ completed: true, stagePercent: 100 });
-    const first = store.completeHatch({
+    const first = await store.completeHatch({
       classId: "default",
       egg,
       sceneId: "forest",
       sessionSeed: "s",
     });
-    const second = store.completeHatch({
+    const second = await store.completeHatch({
       classId: "default",
       egg,
       sceneId: "forest",
@@ -303,7 +302,7 @@ describe("ClassStore hatch persistence", () => {
     expect(store.getHabitat("default", "forest").residents).toHaveLength(1);
   });
 
-  it("surfaces storage failure from completeHatch and supports retry", () => {
+  it("surfaces storage failure from completeHatch and supports retry", async () => {
     let fail = true;
     const memory = new Map<string, string>();
     const store = new ClassStore();
@@ -325,7 +324,7 @@ describe("ClassStore hatch persistence", () => {
       },
     });
     const egg = sampleEgg({ completed: true, stagePercent: 100 });
-    const first = store.completeHatch({
+    const first = await store.completeHatch({
       classId: "default",
       egg,
       sceneId: "forest",
@@ -334,9 +333,8 @@ describe("ClassStore hatch persistence", () => {
     expect(first.ok).toBe(false);
     if (!first.ok) expect(first.error).toMatch(/quota exceeded/);
 
-    // Memory already has hatch — retry after storage recovers must be idempotent.
     fail = false;
-    const retry = store.completeHatch({
+    const retry = await store.completeHatch({
       classId: "default",
       egg,
       sceneId: "forest",
@@ -347,19 +345,19 @@ describe("ClassStore hatch persistence", () => {
     expect(store.getProgress("default").hatches).toHaveLength(1);
   });
 
-  it("isolates pending eggs across classes", () => {
+  it("isolates pending eggs across classes", async () => {
     const store = new ClassStore();
     store.setStorageForTests(memoryStorage().fakeStorage);
-    const created = store.createClass("Period 2");
+    const created = await store.createClass("Period 2");
     if ("error" in created) throw new Error(created.error);
-    store.savePendingEgg({
+    await store.savePendingEgg({
       classId: "default",
       sceneId: "forest",
       sessionSeed: "a",
       mode: "hatch",
       egg: sampleEgg({ eggId: "egg_default" }),
     });
-    store.savePendingEgg({
+    await store.savePendingEgg({
       classId: created.id,
       sceneId: "forest",
       sessionSeed: "b",
@@ -370,16 +368,16 @@ describe("ClassStore hatch persistence", () => {
     expect(store.getPendingEgg(created.id)?.egg.eggId).toBe("egg_other");
   });
 
-  it("exposes class history for reward pool preference", () => {
+  it("exposes class history for reward pool preference", async () => {
     const store = new ClassStore();
     store.setStorageForTests(memoryStorage().fakeStorage);
-    store.recordDiscovery("default", {
+    await store.recordDiscovery("default", {
       creatureId: "leaf-fox",
       discoveredAt: "2026-01-01T00:00:00.000Z",
       source: "discovery",
       sessionSeed: "a",
     });
-    store.completeHatch({
+    await store.completeHatch({
       classId: "default",
       egg: sampleEgg({
         eggId: "egg_2",

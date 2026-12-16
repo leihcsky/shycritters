@@ -18,14 +18,22 @@ interface HabitatPanelProps {
     spriteUrl: string;
     arrivedAt: string;
   }>;
+  fullyGrown: boolean;
 }
 
-export function HabitatPanel({ habitat, decor, residents }: HabitatPanelProps) {
+export function HabitatPanel({
+  habitat,
+  decor,
+  residents,
+  fullyGrown,
+}: HabitatPanelProps) {
   const towardNext = Math.min(
     HABITAT_DECOR_INTERVAL_SECONDS,
     habitat.effectiveSecondsRemainder,
   );
-  const pct = Math.round((towardNext / HABITAT_DECOR_INTERVAL_SECONDS) * 100);
+  const pct = fullyGrown
+    ? 100
+    : Math.round((towardNext / HABITAT_DECOR_INTERVAL_SECONDS) * 100);
 
   return (
     <div>
@@ -36,13 +44,23 @@ export function HabitatPanel({ habitat, decor, residents }: HabitatPanelProps) {
 
       <div className={styles.field}>
         <label>Decor progress</label>
-        <div className={styles.meter} title="Toward next decor unlock">
-          <div className={styles.meterFill} style={{ width: `${pct}%` }} />
-        </div>
-        <p className={styles.hint}>
-          {Math.floor(towardNext)}/{HABITAT_DECOR_INTERVAL_SECONDS}s effective
-          quiet toward next unlock (remainder carries across sessions).
-        </p>
+        {fullyGrown ? (
+          <p className={styles.hint}>
+            <strong>Habitat fully grown</strong> — all preset decor unlocked.
+            Effective quiet time still accumulates for future content.
+          </p>
+        ) : (
+          <>
+            <div className={styles.meter} title="Toward next decor unlock">
+              <div className={styles.meterFill} style={{ width: `${pct}%` }} />
+            </div>
+            <p className={styles.hint}>
+              {Math.floor(towardNext)}/{HABITAT_DECOR_INTERVAL_SECONDS}s
+              effective quiet toward next unlock (remainder carries across
+              sessions).
+            </p>
+          </>
+        )}
       </div>
 
       <h3 className={styles.panelSectionTitle}>Unlocked decor</h3>

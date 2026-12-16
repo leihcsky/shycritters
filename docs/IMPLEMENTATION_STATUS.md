@@ -1,40 +1,30 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 3（shipped）**
+Current phase: **Phase 3.1（shipped）**
 
 ## Summary
 
-Phase 3: class CRUD with isolation, codex, hatch→habitat residents (eggId idempotent), decor growth (10 min + remainder), IndexedDB progress persistence (settings stay in localStorage). Includes Phase 3 prerequisite fixes: audio release on Hatch Finish, discard guards, save-failure backoff, completeHatch pending match, visibility re-anchor.
+Phase 3.1: awaited IndexedDB persistence with per-class write serialization and revision protection; safe LS→IDB migration (delete LS only after successful put); hydration gate before Start/Continue/class mutations; SceneViewport renders permanent residents + unlocked decor; Habitat fully grown state; class CRUD respects storage failures / deleted-class write ignore. fake-indexeddb covers real async paths.
 
-## Phase 3 prerequisites
-
-| Item | Status |
-| --- | --- |
-| Stop mic/engine on Hatch Finish / completed|ended|error | Done |
-| Discard clears session + blocks autosave resurrection | Done |
-| End → Discard → Refresh regression | Done |
-| Autosave failure backoff (not every tick) | Done |
-| Hatch persist failure + retry (`completeHatchAsync`) | Done |
-| `completeHatch` clears pending only when eggId matches | Done |
-| No duplicate residents for same eggId | Done |
-| Visible again: re-anchor clock, drop stale sample | Done |
-
-## Phase 3 checklist
+## Phase 3.1 checklist
 
 | Item | Status |
 | --- | --- |
-| 3A Class create / rename / switch / delete (+ confirm) | Done |
-| Active session blocks class switch | Done |
-| Progress isolated per class | Done |
-| IndexedDB progress + LS→IDB migration (settings in LS) | Done |
-| 3B Codex: discovered/undiscovered, silhouette, date/source | Done |
-| Species dedupe by creatureId (≠ resident count) | Done |
-| 3C Residents from HatchRecord (eggId idempotent) | Done |
-| Backfill residents from Phase 2.1 hatches | Done |
-| 3D Decor unlock every 600s effective; remainder across sessions | Done |
-| Growth idempotent per sessionSeed | Done |
-| Phase 4 / Demo / share / login | Out of scope |
+| `persistProgressAsync` awaits IDB; no fake ok:true | Done |
+| Egg save / hatch / discard / class delete await results | Done |
+| Saving / Saved / Save failed UI | Done |
+| Per-class write queue + revision anti-stale | Done |
+| IDB abort / close / open failure handled | Done |
+| Migration deletes LS only after successful put | Done |
+| Missing vs read failure distinguished | Done |
+| Never overwrite richer IDB with older LS | Done |
+| Hydration gate + retry / ephemeral mode | Done |
+| Scene residents + decor (independent of discovery) | Done |
+| Habitat fully grown (no fake next-decor target) | Done |
+| Class CRUD storage failure + deleted-id write ignore | Done |
+| Multi-tab heartbeat warning (best-effort) | Done |
+| fake-indexeddb async regression tests | Done |
 
 ## Test commands & results
 
@@ -46,14 +36,19 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | --- | --- | --- |
 | typecheck | Pass | |
 | lint | Pass | |
-| test | Pass | **18 files, 91 tests** |
+| test | Pass | **20 files, 101 tests** (incl. `idb-progress.test.ts` + habitat layout) |
 | build | Pass | Next.js 15.5.29 static export |
-| GitHub Actions | Pass | [run 49708889508](https://github.com/leihcsky/shycritters/actions/runs/49708889508) |
+| GitHub Actions | Pending push | |
+
+## Screenshots
+
+- `docs/screenshots/phase-3.1-habitat-panel.png` — Habitat panel after hydration (decor progress, locked list, residents empty on fresh class).
+- `docs/screenshots/phase-3.1-classroom.png` — Same classroom viewport with Habitat open (scene + panel).
 
 ## Unverified on device
 
-IndexedDB on locked-down school Chromebooks, class switch mid-pause UX, projector habitat/codex readability, long multi-session decor unlock.
+Real Safari/Chromebook IndexedDB quota, multi-tab conflict UX, projector density with 8 residents, long migration from large Phase 2.1 LS blobs.
 
 ## Out of scope
 
-Phase 4 multi-habitat art; Phase 5 demo/share/SEO; login / paid / shop systems; art redesign.
+Phase 4 multi-habitat / 32 creatures; Phase 5 demo/share/SEO; login / payments; art redesign.

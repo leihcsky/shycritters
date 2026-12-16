@@ -8,8 +8,29 @@ import type {
 } from "@/lib/types";
 import styles from "./classroom.module.css";
 
+export interface ViewportResident {
+  residentId: string;
+  name: string;
+  spriteUrl: string;
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  motion: SessionCreatureInstance["motion"];
+  placeholder?: boolean;
+}
+
+export interface ViewportDecor {
+  id: string;
+  url: string;
+  x: number;
+  y: number;
+  zIndex: number;
+  name: string;
+}
+
 interface SceneViewportProps {
   scene: SceneManifest;
+  /** Temporary session discoveries — independent from permanent residents */
   creatures: Array<
     SessionCreatureInstance & {
       name: string;
@@ -18,12 +39,15 @@ interface SceneViewportProps {
       quality?: AssetQuality;
     }
   >;
+  residents?: ViewportResident[];
+  decor?: ViewportDecor[];
   egg?: {
     progress: EggProgress;
     spriteUrl: string;
     placeholder?: boolean;
   } | null;
   reducedMotion: boolean;
+  habitatFullyGrown?: boolean;
 }
 
 function motionClass(motion: SessionCreatureInstance["motion"]): string {
@@ -52,8 +76,11 @@ function eggStageClass(stagePercent: number): string {
 export function SceneViewport({
   scene,
   creatures,
+  residents = [],
+  decor = [],
   egg,
   reducedMotion,
+  habitatFullyGrown = false,
 }: SceneViewportProps) {
   return (
     <div className={styles.viewport} aria-label={`${scene.displayName} scene`}>
@@ -71,6 +98,57 @@ export function SceneViewport({
         }
       />
       <div className={styles.sceneTint} />
+
+      {decor.map((item) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={`decor-${item.id}`}
+          className={styles.habitatDecor}
+          src={item.url}
+          alt={item.name}
+          style={{
+            left: `${item.x * 100}%`,
+            top: `${item.y * 100}%`,
+            zIndex: item.zIndex,
+          }}
+          draggable={false}
+        />
+      ))}
+
+      {residents.map((resident) => {
+        const classes = [
+          styles.creature,
+          styles.resident,
+          motionClass(resident.motion),
+          reducedMotion ? styles.creaturePaused : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return (
+          <div
+            key={`resident-${resident.residentId}`}
+            className={classes}
+            style={{
+              left: `${resident.x * 100}%`,
+              top: `${resident.y * 100}%`,
+            }}
+            title={`${resident.name} (habitat resident)`}
+          >
+            {resident.placeholder ? (
+              <span className={styles.placeholderBadge}>DEV</span>
+            ) : null}
+            <div style={{ transform: `scaleX(${resident.facing})` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className={styles.creatureImg}
+                src={resident.spriteUrl}
+                alt={resident.name}
+                draggable={false}
+              />
+            </div>
+          </div>
+        );
+      })}
 
       {egg?.progress.present ? (
         <div
@@ -153,6 +231,12 @@ export function SceneViewport({
           draggable={false}
         />
       ))}
+
+      {habitatFullyGrown ? (
+        <div className={styles.habitatGrownBadge} role="status">
+          Habitat fully grown
+        </div>
+      ) : null}
     </div>
   );
 }

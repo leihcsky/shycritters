@@ -9,16 +9,18 @@ interface ClassPanelProps {
   classes: ClassProfile[];
   activeClassId: string;
   sessionActive: boolean;
-  onCreate: (name: string) => { ok: boolean; error?: string };
-  onRename: (id: string, name: string) => boolean;
+  hydrationBlocked: boolean;
+  onCreate: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  onRename: (id: string, name: string) => { ok: boolean; error?: string };
   onSwitch: (id: string) => { ok: boolean; error?: string };
-  onDelete: (id: string) => { ok: boolean; error?: string };
+  onDelete: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function ClassPanel({
   classes,
   activeClassId,
   sessionActive,
+  hydrationBlocked,
   onCreate,
   onRename,
   onSwitch,
@@ -29,6 +31,7 @@ export function ClassPanel({
   const [renameValue, setRenameValue] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   return (
     <div>
@@ -36,10 +39,15 @@ export function ClassPanel({
         Classes are local only — no student names. Progress, eggs, codex, and
         habitat are isolated per class.
       </p>
+      {hydrationBlocked ? (
+        <p className={styles.hint}>
+          Progress storage is still loading — class changes are paused.
+        </p>
+      ) : null}
       {sessionActive ? (
         <p className={styles.hint}>
-          End or pause is required before switching classes so progress is not
-          written to the wrong class.
+          End the session before switching classes so progress is not written to
+          the wrong class.
         </p>
       ) : null}
 
@@ -57,7 +65,7 @@ export function ClassPanel({
                 <button
                   type="button"
                   className={styles.btn}
-                  disabled={sessionActive}
+                  disabled={sessionActive || hydrationBlocked || busy}
                   onClick={() => {
                     const result = onSwitch(c.id);
                     setMessage(
@@ -73,6 +81,7 @@ export function ClassPanel({
               <button
                 type="button"
                 className={styles.btn}
+                disabled={hydrationBlocked || busy}
                 onClick={() => {
                   setRenameId(c.id);
                   setRenameValue(c.name);
@@ -85,7 +94,11 @@ export function ClassPanel({
                 <button
                   type="button"
                   className={`${styles.btn} ${styles.btnDanger}`}
-                  disabled={sessionActive && c.id === activeClassId}
+                  disabled={
+                    (sessionActive && c.id === activeClassId) ||
+                    hydrationBlocked ||
+                    busy
+                  }
                   onClick={() => {
                     setDeleteId(c.id);
                     setRenameId(null);
@@ -107,9 +120,13 @@ export function ClassPanel({
                     type="button"
                     className={`${styles.btn} ${styles.btnPrimary}`}
                     onClick={() => {
-                      onRename(c.id, renameValue);
+                      const result = onRename(c.id, renameValue);
                       setRenameId(null);
-                      setMessage("Class renamed.");
+                      setMessage(
+                        result.ok
+                          ? "Class renamed."
+                          : result.error ?? "Could not rename class.",
+                      );
                     }}
                   >
                     Save
@@ -133,14 +150,18 @@ export function ClassPanel({
                   <button
                     type="button"
                     className={`${styles.btn} ${styles.btnDanger}`}
+                    disabled={busy}
                     onClick={() => {
-                      const result = onDelete(c.id);
-                      setDeleteId(null);
-                      setMessage(
-                        result.ok
-                          ? "Class deleted."
-                          : result.error ?? "Could not delete class.",
-                      );
+                      setBusy(true);
+                      void onDelete(c.id).then((result) => {
+                        setBusy(false);
+                        setDeleteId(null);
+                        setMessage(
+                          result.ok
+                            ? "Class deleted."
+                            : result.error ?? "Could not delete class.",
+                        );
+                      });
                     }}
                   >
                     Confirm delete
@@ -166,20 +187,27 @@ export function ClassPanel({
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="Period 2"
-          disabled={classes.length >= SUGGESTED_CLASS_LIMIT}
+          disabled={
+            classes.length >= SUGGESTED_CLASS_LIMIT || hydrationBlocked || busy
+          }
         />
         <button
           type="button"
           className={`${styles.btn} ${styles.btnPrimary}`}
-          disabled={classes.length >= SUGGESTED_CLASS_LIMIT}
+          disabled={
+            classes.length >= SUGGESTED_CLASS_LIMIT || hydrationBlocked || busy
+          }
           onClick={() => {
-            const result = onCreate(newName);
-            if (result.ok) {
-              setNewName("");
-              setMessage("Class created.");
-            } else {
-              setMessage(result.error ?? "Could not create class.");
-            }
+            setBusy(true);
+            void onCreate(newName).then((result) => {
+              setBusy(false);
+              if (result.ok) {
+                setNewName("");
+                setMessage("Class created.");
+              } else {
+                setMessage(result.error ?? "Could not create class.");
+              }
+            });
           }}
         >
           Create

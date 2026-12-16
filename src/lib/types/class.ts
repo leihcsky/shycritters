@@ -60,6 +60,11 @@ export interface ClassProgress {
   habitats: HabitatProgress[];
   /** At most one unfinished egg per class */
   pendingEgg: PendingEggSave | null;
+  /**
+   * Monotonic revision bumped on every in-memory mutation.
+   * Used so older async IndexedDB writes cannot overwrite newer snapshots.
+   */
+  revision: number;
 }
 
 export const DEFAULT_CLASS_ID = "default";
