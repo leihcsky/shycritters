@@ -13,6 +13,7 @@ import {
 } from "@/lib/audio-engine";
 import {
   FOREST_CREATURE_VISUALS_BATCH01,
+  FOREST_EGGS_BATCH01,
   getCreatureVisualSync,
   getForestSceneSync,
 } from "@/lib/assets";
@@ -20,13 +21,15 @@ import { ClassStore } from "@/lib/class-store";
 import { listCreatures } from "@/lib/creature-registry";
 import {
   createGameplayRuntime,
+  createHatchModeEgg,
   createSession,
   initialDiscoveryThreshold,
   reduceSession,
+  serializePendingEgg,
   tickGameplay,
   type GameplayRuntime,
 } from "@/lib/session-engine";
-import type { AppSettings, SessionState } from "@/lib/types";
+import type { AppSettings, EggProgress, SessionState } from "@/lib/types";
 import type { AnimationKind } from "@/lib/types/assets";
 import { DevVolumeSimulator } from "./DevVolumeSimulator";
 import { FloatingPanel } from "./FloatingPanel";
@@ -36,6 +39,25 @@ import { TeacherControls } from "./TeacherControls";
 import styles from "./classroom.module.css";
 
 type PanelId = "settings" | "class" | "simulator" | null;
+
+function eggSpriteUrl(egg: EggProgress): { url: string; placeholder: boolean } {
+  const variants = FOREST_EGGS_BATCH01.variants;
+  if (egg.completed || egg.stagePercent >= 100) {
+    return {
+      url: variants.hatched.url,
+      placeholder: variants.hatched.placeholder,
+    };
+  }
+  // Stage art not shipped yet — reuse design variants as stage cues.
+  if (egg.stagePercent >= 80) {
+    return { url: variants.star.url, placeholder: variants.star.placeholder };
+  }
+  if (egg.stagePercent >= 50) {
+    return { url: variants.blue.url, placeholder: variants.blue.placeholder };
+  }
+  const chosen = variants[egg.variant] ?? variants.gold;
+  return { url: chosen.url, placeholder: chosen.placeholder };
+}
 
 export function ClassroomShell() {
   const storeRef = useRef<ClassStore | null>(null);
@@ -50,10 +72,14 @@ export function ClassroomShell() {
   const latestSampleRef = useRef<VolumeSample | null>(null);
   const calibrationRef = useRef<CalibrationSession | null>(null);
   const startEpochRef = useRef(0);
+  const revealTimerRef = useRef<number | null>(null);
 
   const [settings, setSettings] = useState<AppSettings>(() => store.getSettings());
   const [session, setSession] = useState<SessionState>(() =>
     createSession({ sceneId: "forest", creatures: [], sfxMuted: true }),
+  );
+  const [preferredMode, setPreferredMode] = useState<"discovery" | "hatch">(
+    "discovery",
   );
   const [level, setLevel] = useState(0);
   const [pattern, setPattern] = useState<SimulatedVolumePattern>("quiet");
@@ -65,6 +91,7 @@ export function ClassroomShell() {
   const [calibrating, setCalibrating] = useState(false);
   const [calibrationMessage, setCalibrationMessage] = useState<string | null>(null);
   const [settingsTick, setSettingsTick] = useState(0);
+  const [pendingPrompt, setPendingPrompt] = useState<EggProgress | null>(null);
   const shellRef = useRef<HTMLElement>(null);
 
   sessionRef.current = session;
@@ -92,6 +119,13 @@ export function ClassroomShell() {
     },
     [store],
   );
+
+  const clearRevealTimer = useCallback(() => {
+    if (revealTimerRef.current != null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
 
   const wireEngine = useCallback(() => {
     const engine = engineRef.current;
@@ -131,6 +165,12 @@ export function ClassroomShell() {
     const loaded = store.getSettings();
     setSettings(loaded);
     settingsRef.current = loaded;
+    const pending = store.getPendingEgg(store.getActiveClassId());
+    if (pending?.egg && !pending.egg.completed) {
+      setPendingPrompt(pending.egg);
+      setPreferredMode(pending.egg.kind === "hatch" ? "hatch" : "discovery");
+      setBanner("Unfinished egg saved — Start to continue, or discard it.");
+    }
   }, [store]);
 
   useEffect(() => {
@@ -141,11 +181,12 @@ export function ClassroomShell() {
     });
     return () => {
       startEpochRef.current += 1;
+      clearRevealTimer();
       calibrationRef.current?.cancel();
       unsub();
       engine.stop();
     };
-  }, []);
+  }, [clearRevealTimer]);
 
   useEffect(() => {
     if (session.phase === "idle" || session.phase === "ended" || session.phase === "completed") {
@@ -182,7 +223,6 @@ export function ClassroomShell() {
       const result = tickGameplay({
         session: current,
         settings: settingsRef.current,
-        // Never feed a stale level — invalid samples pass 0 but audioValid=false blocks use.
         smoothed: freshness.valid ? (latestSampleRef.current?.smoothed ?? 0) : 0,
         nowMonoMs,
         runtime: runtimeRef.current,
@@ -193,13 +233,45 @@ export function ClassroomShell() {
         motionByCreatureId,
       });
       runtimeRef.current = result.runtime;
+
+      for (const event of result.events) {
+        if (event.type === "hatch-completed") {
+          store.recordDiscovery(activeClass.id, {
+            creatureId: event.creatureId,
+            discoveredAt: new Date().toISOString(),
+            source: "hatch",
+            sessionSeed: result.session.seed,
+          });
+          store.clearPendingEgg(activeClass.id);
+          clearRevealTimer();
+          const revealMs = settingsRef.current.reducedMotion ? 400 : 3000;
+          revealTimerRef.current = window.setTimeout(() => {
+            setSession((prev) => {
+              if (!prev.egg || prev.egg.revealState !== "revealing") return prev;
+              return {
+                ...prev,
+                egg: { ...prev.egg, revealState: "awaiting" },
+              };
+            });
+          }, revealMs);
+        }
+        if (event.type === "discovered" && event.source !== "hatch") {
+          store.recordDiscovery(activeClass.id, {
+            creatureId: event.creatureId,
+            discoveredAt: new Date().toISOString(),
+            source: "discovery",
+            sessionSeed: result.session.seed,
+          });
+        }
+      }
+
       if (result.session !== current) {
         sessionRef.current = result.session;
         setSession(result.session);
       }
     }, 100);
     return () => window.clearInterval(id);
-  }, [motionByCreatureId]);
+  }, [motionByCreatureId, store, activeClass.id, clearRevealTimer]);
 
   const scene = getForestSceneSync();
 
@@ -220,6 +292,16 @@ export function ClassroomShell() {
     });
   }, [session.creatures]);
 
+  const viewportEgg = useMemo(() => {
+    if (!session.egg?.present) return null;
+    const sprite = eggSpriteUrl(session.egg);
+    return {
+      progress: session.egg,
+      spriteUrl: sprite.url,
+      placeholder: sprite.placeholder,
+    };
+  }, [session.egg]);
+
   async function handleStart() {
     if (calibrating || calibrationRef.current) {
       setBanner("Finish or cancel microphone calibration before starting.");
@@ -227,17 +309,37 @@ export function ClassroomShell() {
     }
 
     setBanner(null);
+    setPendingPrompt(null);
     const epoch = ++startEpochRef.current;
-    const seed = `s_${Date.now().toString(36)}`;
+    const pending = store.getPendingEgg(activeClass.id);
+    const seed =
+      pending?.egg && !pending.egg.completed
+        ? pending.sessionSeed
+        : `s_${Date.now().toString(36)}`;
+    const mode = preferredMode;
+    const egg =
+      pending?.egg && !pending.egg.completed
+        ? { ...pending.egg, revealState: "none" as const }
+        : mode === "hatch"
+          ? createHatchModeEgg({
+              seed,
+              targetMinutes: settings.hatch.hatchModeTargetMinutes,
+              roster: listCreatures("forest"),
+              discoveredIds: [],
+            })
+          : null;
+
     runtimeRef.current = createGameplayRuntime();
     latestSampleRef.current = null;
+    clearRevealTimer();
 
     const started = reduceSession(session, {
       type: "START",
       classId: activeClass.id,
       sceneId: "forest",
       seed,
-      mode: "discovery",
+      mode,
+      egg,
       firstDiscoverySeconds: initialDiscoveryThreshold(settings),
       sfxMuted: settings.defaultSfxMuted,
     });
@@ -246,7 +348,6 @@ export function ClassroomShell() {
 
     try {
       wireEngine();
-      // Stale epoch must not touch the global engine — a newer Start owns it.
       if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
         return;
       }
@@ -254,7 +355,6 @@ export function ClassroomShell() {
       if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
         return;
       }
-      // Mic granted → Discovery runs immediately (SFX mute is independent).
       const granted = reduceSession(sessionRef.current, { type: "MIC_GRANTED" });
       setSession(granted);
       sessionRef.current = granted;
@@ -274,16 +374,45 @@ export function ClassroomShell() {
     }
   }
 
+  function maybePersistIncompleteEgg(next: SessionState) {
+    const egg = next.egg;
+    if (egg && egg.present && !egg.completed) {
+      const result = store.setPendingEgg(activeClass.id, {
+        classId: activeClass.id,
+        sceneId: next.sceneId,
+        sessionSeed: next.seed,
+        egg: serializePendingEgg(egg),
+        savedAt: new Date().toISOString(),
+      });
+      if (!result.ok) {
+        setBanner(result.error ?? "Could not save unfinished egg.");
+      } else {
+        setBanner("Unfinished egg saved — you can continue next time.");
+        setPendingPrompt(egg);
+      }
+      return;
+    }
+    if (egg?.completed) {
+      store.clearPendingEgg(activeClass.id);
+    }
+  }
+
   function handleEnd() {
     startEpochRef.current += 1;
+    clearRevealTimer();
     calibrationRef.current?.cancel();
     engineRef.current.stop();
     latestSampleRef.current = null;
-    setSession((prev) => reduceSession(prev, { type: "END" }));
+    setSession((prev) => {
+      const ended = reduceSession(prev, { type: "END" });
+      maybePersistIncompleteEgg(ended);
+      return ended;
+    });
   }
 
   function handleReset() {
     startEpochRef.current += 1;
+    clearRevealTimer();
     calibrationRef.current?.cancel();
     engineRef.current.stop();
     runtimeRef.current = createGameplayRuntime();
@@ -297,7 +426,6 @@ export function ClassroomShell() {
 
   function handlePause() {
     setSession((prev) => reduceSession(prev, { type: "PAUSE" }));
-    // Reset continuous noise/recover timers and re-anchor clock (no backfill on Resume).
     runtimeRef.current = {
       ...runtimeRef.current,
       mildOverElapsedMs: 0,
@@ -305,6 +433,12 @@ export function ClassroomShell() {
       recoverElapsedMs: 0,
       lastMonoMs: performance.now(),
     };
+  }
+
+  function discardPendingEgg() {
+    store.clearPendingEgg(activeClass.id);
+    setPendingPrompt(null);
+    setBanner("Saved egg discarded.");
   }
 
   async function toggleFullscreen() {
@@ -364,7 +498,6 @@ export function ClassroomShell() {
       setCalibrationMessage(result.message);
     }
 
-    // Idle-only calibration — rebind source for the next Start (no Resume gap).
     wireEngine();
   }
 
@@ -386,6 +519,13 @@ export function ClassroomShell() {
     session.phase === "running" ||
     session.phase === "paused" ||
     session.phase === "requesting";
+  const rewardName =
+    listCreatures("forest").find((c) => c.id === session.egg?.rewardCreatureId)
+      ?.name ?? session.egg?.rewardCreatureId;
+  const showReveal =
+    session.egg?.completed &&
+    (session.egg.revealState === "revealing" ||
+      session.egg.revealState === "awaiting");
 
   return (
     <section
@@ -403,18 +543,57 @@ export function ClassroomShell() {
       <SceneViewport
         scene={scene}
         creatures={viewportCreatures}
+        egg={viewportEgg}
         reducedMotion={settings.reducedMotion}
       />
+
+      {showReveal ? (
+        <div className={styles.revealCard} role="dialog" aria-label="Hatch reveal">
+          <h2>A new critter hatched!</h2>
+          <p className={styles.hint}>{rewardName}</p>
+          <div className={styles.revealActions}>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.btnPrimary}`}
+              onClick={() =>
+                setSession((prev) => reduceSession(prev, { type: "DISMISS_EGG_REVEAL" }))
+              }
+            >
+              Continue
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() =>
+                setSession((prev) => reduceSession(prev, { type: "DEFER_EGG_REVEAL" }))
+              }
+            >
+              Hide for now
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {banner ? (
         <div className={styles.banner} role="alert">
           {banner}
+          {pendingPrompt ? (
+            <>
+              {" "}
+              <button type="button" className={styles.btn} onClick={discardPendingEgg}>
+                Discard egg
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
 
       <div className={styles.statusChip} aria-live="polite">
         <span>
-          {activeClass.name} · {phaseLabel}
+          {activeClass.name} · {preferredMode === "hatch" || session.mode === "hatch"
+            ? "hatch"
+            : "discovery"}{" "}
+          · {phaseLabel}
           {session.sfxMuted ? " · sfx off" : ""}
           {settings.useSimulatedInput ? " · sim" : ""}
           {" · "}
@@ -429,16 +608,27 @@ export function ClassroomShell() {
         <span>{Math.round(level)}</span>
         <span>
           {session.discoveredIds.length}/6 · {Math.floor(session.effectiveQuietSeconds)}s
+          {session.egg?.present
+            ? ` · egg ${session.egg.stagePercent}%`
+            : ""}
         </span>
       </div>
 
       <TeacherControls
         phase={session.phase}
+        mode={sessionActive ? session.mode : preferredMode}
         fullscreen={hideChrome}
         sfxMuted={session.sfxMuted}
         showSimulator={settings.useSimulatedInput}
         hideChrome={hideChrome}
+        startDisabled={calibrating}
+        startDisabledReason={
+          calibrating
+            ? "Finish or cancel microphone calibration before starting."
+            : null
+        }
         onRevealChrome={() => setChromeForced(true)}
+        onModeChange={setPreferredMode}
         onStart={() => {
           if (calibrating) {
             setBanner("Finish or cancel microphone calibration before starting.");
@@ -498,7 +688,7 @@ export function ClassroomShell() {
         </ul>
         <p className={styles.hint}>
           Full create / rename / delete arrives in Phase 3. Reset never deletes
-          permanent class progress.
+          permanent class progress. Unfinished eggs can be saved and continued.
         </p>
       </FloatingPanel>
 

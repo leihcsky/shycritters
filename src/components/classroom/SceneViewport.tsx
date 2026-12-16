@@ -1,6 +1,11 @@
 "use client";
 
-import type { AssetQuality, SceneManifest, SessionCreatureInstance } from "@/lib/types";
+import type {
+  AssetQuality,
+  EggProgress,
+  SceneManifest,
+  SessionCreatureInstance,
+} from "@/lib/types";
 import styles from "./classroom.module.css";
 
 interface SceneViewportProps {
@@ -13,6 +18,11 @@ interface SceneViewportProps {
       quality?: AssetQuality;
     }
   >;
+  egg?: {
+    progress: EggProgress;
+    spriteUrl: string;
+    placeholder?: boolean;
+  } | null;
   reducedMotion: boolean;
 }
 
@@ -31,9 +41,18 @@ function motionClass(motion: SessionCreatureInstance["motion"]): string {
   }
 }
 
+function eggStageClass(stagePercent: number): string {
+  if (stagePercent >= 100) return styles.eggStage100;
+  if (stagePercent >= 80) return styles.eggStage80;
+  if (stagePercent >= 50) return styles.eggStage50;
+  if (stagePercent >= 20) return styles.eggStage20;
+  return styles.eggStage0;
+}
+
 export function SceneViewport({
   scene,
   creatures,
+  egg,
   reducedMotion,
 }: SceneViewportProps) {
   return (
@@ -52,6 +71,35 @@ export function SceneViewport({
         }
       />
       <div className={styles.sceneTint} />
+
+      {egg?.progress.present ? (
+        <div
+          className={[
+            styles.egg,
+            eggStageClass(egg.progress.stagePercent),
+            reducedMotion ? styles.eggPaused : "",
+            egg.progress.completed ? styles.eggHatched : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          style={{ left: "50%", top: "68%" }}
+          aria-label={`Mysterious egg ${egg.progress.stagePercent}%`}
+        >
+          {egg.placeholder ? (
+            <span className={styles.placeholderBadge}>DEV</span>
+          ) : null}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className={styles.eggImg}
+            src={egg.spriteUrl}
+            alt=""
+            draggable={false}
+          />
+          <div className={styles.eggProgress} aria-hidden>
+            {egg.progress.stagePercent}%
+          </div>
+        </div>
+      ) : null}
 
       {creatures.map((creature) => {
         const classes = [

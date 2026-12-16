@@ -1,9 +1,11 @@
 import {
   INITIAL_SESSION,
+  type EggProgress,
   type RunningSubstate,
   type SessionMode,
   type SessionState,
 } from "@/lib/types";
+import { deferEggReveal, dismissEggReveal } from "./hatch";
 
 export type SessionCommand =
   | {
@@ -14,6 +16,8 @@ export type SessionCommand =
       seed: string;
       firstDiscoverySeconds?: number;
       sfxMuted?: boolean;
+      /** Hatch Mode / resumed pending egg */
+      egg?: EggProgress | null;
     }
   | { type: "MIC_GRANTED" }
   | { type: "MIC_DENIED"; message: string }
@@ -24,6 +28,10 @@ export type SessionCommand =
   | { type: "COMPLETE" }
   | { type: "SET_RUNNING_SUBSTATE"; substate: RunningSubstate }
   | { type: "SET_SFX_MUTED"; sfxMuted: boolean }
+  | { type: "DISMISS_EGG_REVEAL" }
+  | { type: "DEFER_EGG_REVEAL" }
+  | { type: "ABANDON_EGG" }
+  | { type: "SET_EGG"; egg: EggProgress | null }
   | { type: "ERROR"; code: string; message: string };
 
 export function createSession(partial?: Partial<SessionState>): SessionState {
@@ -57,6 +65,7 @@ export function reduceSession(
         creatures: [],
         discoveredIds: [],
         effectiveQuietSeconds: 0,
+        egg: command.egg ?? null,
       };
     }
     case "MIC_GRANTED": {
@@ -125,6 +134,18 @@ export function reduceSession(
     }
     case "SET_SFX_MUTED": {
       return { ...state, sfxMuted: command.sfxMuted };
+    }
+    case "DISMISS_EGG_REVEAL": {
+      return { ...state, egg: dismissEggReveal(state.egg) };
+    }
+    case "DEFER_EGG_REVEAL": {
+      return { ...state, egg: deferEggReveal(state.egg) };
+    }
+    case "ABANDON_EGG": {
+      return { ...state, egg: null };
+    }
+    case "SET_EGG": {
+      return { ...state, egg: command.egg };
     }
     case "ERROR": {
       if (state.phase === "paused" || state.phase === "ended") return state;

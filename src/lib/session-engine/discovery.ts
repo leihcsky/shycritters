@@ -5,12 +5,14 @@ import type { SessionCreatureInstance, SessionState } from "@/lib/types/session"
 import { evaluateNoiseTick } from "@/lib/noise-policy";
 import { clampDeltaMs } from "./clock";
 import { placeCreature } from "@/lib/scene-renderer";
+import { advanceEgg, type HatchGameplayEvent } from "./hatch";
 
 export type GameplayEvent =
-  | { type: "discovered"; creatureId: string; instanceId: string }
+  | { type: "discovered"; creatureId: string; instanceId: string; source?: "discovery" | "hatch" }
   | { type: "over-triggered"; clear: boolean }
   | { type: "recovered" }
-  | { type: "rotated"; removedId: string; addedId: string };
+  | { type: "rotated"; removedId: string; addedId: string }
+  | HatchGameplayEvent;
 
 export interface GameplayRuntime {
   mildOverElapsedMs: number;
@@ -178,10 +180,13 @@ export function tickGameplay(input: {
   let effectiveQuietSeconds = session.effectiveQuietSeconds;
   let nextDiscoveryAtSeconds = session.nextDiscoveryAtSeconds;
   const discoveredIds = [...session.discoveredIds];
+  let accrueSeconds = 0;
 
   for (const event of policy.events) {
     if (event.type === "accumulate") {
-      effectiveQuietSeconds += event.effectiveMs / 1000;
+      const sec = event.effectiveMs / 1000;
+      effectiveQuietSeconds += sec;
+      accrueSeconds += sec;
       substate = runtime.currentlyLoud
         ? "recovering"
         : level > input.settings.thresholds.independent
@@ -284,11 +289,82 @@ export function tickGameplay(input: {
     nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
   }
 
+  // Hatch / fusion progress — same effective-time gate as discovery (no pause/loud/hidden).
   session = {
     ...session,
     runningSubstate: substate,
     effectiveQuietSeconds,
     nextDiscoveryAtSeconds,
+    discoveredIds,
+    creatures,
+  };
+
+  const hatchResult = advanceEgg({
+    session,
+    settings: input.settings,
+    accrueSeconds,
+    roster: input.roster,
+  });
+  const egg = hatchResult.egg;
+  events.push(...hatchResult.events);
+
+  for (const hatchEvent of hatchResult.events) {
+    if (hatchEvent.type !== "hatch-completed") continue;
+    // Idempotent: reward creature once per egg (egg.completed already set in advanceEgg).
+    const def = input.roster.find((c) => c.id === hatchEvent.creatureId);
+    if (!def) continue;
+
+    if (!discoveredIds.includes(def.id)) {
+      discoveredIds.push(def.id);
+    }
+
+    const alreadyVisible = creatures.some((c) => c.creatureId === def.id);
+    if (!alreadyVisible) {
+      const spawned = spawnCreature({
+        def,
+        index: discoveredIds.length - 1,
+        seed: session.seed,
+        primaryMotion: input.motionByCreatureId?.[def.id],
+      });
+      if (creatures.length >= maxVisible) {
+        const removed = creatures[0]!;
+        creatures = applyFeedback(
+          [...creatures.slice(1), spawned],
+          input.settings.feedbackMode,
+          runtime.currentlyLoud,
+        );
+        events.push({
+          type: "rotated",
+          removedId: removed.creatureId,
+          addedId: def.id,
+        });
+      } else {
+        creatures = [...creatures, spawned];
+      }
+      events.push({
+        type: "discovered",
+        creatureId: def.id,
+        instanceId: spawned.instanceId,
+        source: "hatch",
+      });
+      // Attach instance id onto the queued hatch-completed for consumers.
+      const idx = events.findIndex(
+        (e) => e.type === "hatch-completed" && e.eggId === hatchEvent.eggId,
+      );
+      if (idx >= 0) {
+        events[idx] = {
+          type: "hatch-completed",
+          eggId: hatchEvent.eggId,
+          creatureId: def.id,
+          instanceId: spawned.instanceId,
+        };
+      }
+    }
+  }
+
+  session = {
+    ...session,
+    egg,
     discoveredIds,
     creatures,
   };

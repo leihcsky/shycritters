@@ -139,6 +139,143 @@
   border-radius: 0.25rem;
 }
 
+.egg {
+  position: absolute;
+  width: clamp(72px, 9vw, 120px);
+  transform: translate(-50%, -90%);
+  z-index: 3;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.35));
+  transition: transform 0.4s ease;
+}
+
+.eggImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 90%;
+  animation: eggBob 2.8s ease-in-out infinite;
+}
+
+.eggPaused .eggImg {
+  animation-play-state: paused !important;
+}
+
+.eggStage0 .eggImg {
+  transform: scale(0.88);
+}
+
+.eggStage20 .eggImg {
+  transform: scale(0.92);
+  filter: saturate(1.05);
+}
+
+.eggStage50 .eggImg {
+  transform: scale(0.96);
+  animation: eggWobble 1.8s ease-in-out infinite;
+}
+
+.eggStage80 .eggImg {
+  transform: scale(1);
+  animation: eggPulse 1.2s ease-in-out infinite;
+}
+
+.eggStage100 .eggImg,
+.eggHatched .eggImg {
+  animation: eggReveal 0.9s ease-out 1 both;
+}
+
+.eggProgress {
+  position: absolute;
+  left: 50%;
+  bottom: -1.15rem;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: rgba(255, 248, 230, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.modeToggle {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.revealCard {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 9;
+  width: min(22rem, calc(100% - 2rem));
+  padding: 1.1rem 1.2rem 1.2rem;
+  border-radius: 1rem;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-panel-border);
+  backdrop-filter: blur(14px);
+  text-align: center;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+}
+
+.revealCard h2 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-fraunces), var(--sc-font-display);
+  font-size: 1.35rem;
+  color: var(--sc-text);
+}
+
+.revealActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.85rem;
+}
+
+@keyframes eggBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4%);
+  }
+}
+
+@keyframes eggWobble {
+  0%,
+  100% {
+    transform: rotate(-3deg) scale(0.96);
+  }
+  50% {
+    transform: rotate(3deg) scale(0.98);
+  }
+}
+
+@keyframes eggPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.04);
+    filter: brightness(1.08);
+  }
+}
+
+@keyframes eggReveal {
+  0% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  55% {
+    transform: scale(1.12) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
 .controls {
   position: absolute;
   right: calc(1rem + var(--sc-safe-right));
@@ -177,6 +314,12 @@
 
 .btn:active {
   transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .btnPrimary {

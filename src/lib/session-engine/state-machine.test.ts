@@ -85,4 +85,31 @@ describe("session state machine", () => {
     expect(state.phase).toBe("running");
     expect(state.sfxMuted).toBe(false);
   });
+
+  it("starts Hatch Mode with provided egg and can abandon it", () => {
+    let state = createSession();
+    state = reduceSession(state, {
+      type: "START",
+      mode: "hatch",
+      classId: "default",
+      sceneId: "forest",
+      seed: "egg",
+      egg: {
+        eggId: "e1",
+        kind: "hatch",
+        present: true,
+        stagePercent: 0,
+        effectiveSeconds: 0,
+        targetSeconds: 120,
+        variant: "gold",
+        rewardCreatureId: "leaf-fox",
+        revealState: "none",
+        completed: false,
+      },
+    });
+    expect(state.mode).toBe("hatch");
+    expect(state.egg?.eggId).toBe("e1");
+    state = reduceSession(state, { type: "ABANDON_EGG" });
+    expect(state.egg).toBeNull();
+  });
 });

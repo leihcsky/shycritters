@@ -1,26 +1,25 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 1.1.1（shipped）**
+Current phase: **Phase 2（shipped）**
 
 ## Summary
 
-Phase 1.1.1 minimal fixes: stale Start epochs must not stop the global engine; same-source start races must not kill the newer start; CalibrationSession.cancel settles run(); calibration only when idle; mild over-timer includes clear-over time; noise/recover timers reset on pause / background / sample gaps.
+Phase 2: mysterious fusion eggs, independent Hatch Mode, stage progress (20/50/80/100), idempotent hatch completion, reveal dismiss/defer, unfinished-egg save/continue, reduced-motion respect. No habitat/codex UI (Phase 3). Stage art not shipped — Batch 01 variants used as temporary stage cues.
 
-## Phase 1.1.1 checklist
+## Phase 2 checklist
 
 | Item | Status |
 | --- | --- |
-| Stale `handleStart` epoch skips `engine.stop()` | Done |
-| `DefaultAudioEngine` stale start does not stop newer same-source start | Done |
-| Mic graph init errors release local stream/context | Done |
-| `CalibrationSession.cancel()` settles `run()` | Done |
-| Timeout covers auth wait; late grant stopped | Done |
-| Calibration disabled while running/paused/requesting | Done |
-| Start blocked while calibrating | Done |
-| Mild timer accumulates all over-limit; clear timer only clear-over | Done |
-| Pause / hidden / invalid sample resets continuous noise timers | Done |
-| Regression tests for races, cancel, mixed noise, pause/gap | Done |
+| Fusion egg after N min effective quiet (teacher can disable) | Done |
+| Fusion hatch after additional M min | Done |
+| Hatch Mode starts with egg; targets 2/5/10/15/20 or custom 1–60 | Done |
+| Stages 20/50/80/100; no regress on pause/loud/hidden/invalid | Done |
+| Reveal ~3s (shorter with reduced motion); dismiss / defer | Done |
+| Hatch completion idempotent; reward locked at egg creation | Done |
+| Unfinished egg save / continue / discard | Done |
+| Discovery + hatch event queue via tickGameplay events | Done |
+| Habitat residents / full class CRUD / codex | Deferred (Phase 3) |
 
 ## Test commands & results
 
@@ -30,16 +29,16 @@ npm run lint && npm run typecheck && npm run test && npm run build
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| typecheck | Pass | Narrowed `CalibrationResult` access in calibration-session tests |
-| lint | Pass | No ESLint warnings or errors |
-| test | Pass | **15 files, 62 tests** |
+| typecheck | Pass | |
+| lint | Pass | |
+| test | Pass | **16 files, 74 tests** (incl. `hatch.test.ts`) |
 | build | Pass | Next.js 15.5.29 static export |
 | GitHub Actions | Confirm after push | |
 
 ## Unverified on device
 
-Real mic rapid Start/Stop/Start, calibration cancel during permission prompt, projector long-run.
+Real classroom hatch timing, projector egg readability, long fusion sessions.
 
 ## Out of scope
 
-Phase 2 eggs / hatch / habitat; art redesign.
+Phase 3 class/codex/habitat persistence UI; Phase 4 habitats; Phase 5 demo/share/SEO; art redesign / true egg stage frames.

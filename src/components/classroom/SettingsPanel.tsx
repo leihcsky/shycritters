@@ -3,8 +3,10 @@
 import type { AppSettings, ClassroomActivity, FeedbackMode } from "@/lib/types";
 import {
   activityLabel,
+  HATCH_MODE_PRESETS,
   thresholdsForActivity,
 } from "@/lib/types/settings";
+import { clampHatchMinutes } from "@/lib/session-engine";
 import styles from "./classroom.module.css";
 
 interface SettingsPanelProps {
@@ -120,10 +122,70 @@ export function SettingsPanel({
         <label>
           <input
             type="checkbox"
+            checked={settings.fusionEnabled}
+            onChange={(e) => onChange({ fusionEnabled: e.target.checked })}
+          />{" "}
+          Fusion eggs in Discovery ({settings.hatch.fusionEggAfterMinutes} min
+          appear, then {settings.hatch.fusionHatchAfterMinutes} min hatch)
+        </label>
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor="hatch-target">Hatch Mode target</label>
+        <select
+          id="hatch-target"
+          value={
+            (HATCH_MODE_PRESETS as readonly number[]).includes(
+              settings.hatch.hatchModeTargetMinutes,
+            )
+              ? String(settings.hatch.hatchModeTargetMinutes)
+              : "custom"
+          }
+          onChange={(e) => {
+            if (e.target.value === "custom") return;
+            onChange({
+              hatch: {
+                ...settings.hatch,
+                hatchModeTargetMinutes: clampHatchMinutes(Number(e.target.value)),
+              },
+            });
+          }}
+        >
+          {HATCH_MODE_PRESETS.map((m) => (
+            <option key={m} value={m}>
+              {m} minutes
+            </option>
+          ))}
+          <option value="custom">Custom (1–60)</option>
+        </select>
+        <label htmlFor="hatch-custom" className={styles.hint}>
+          Custom minutes
+        </label>
+        <input
+          id="hatch-custom"
+          type="number"
+          min={1}
+          max={60}
+          value={settings.hatch.hatchModeTargetMinutes}
+          onChange={(e) =>
+            onChange({
+              hatch: {
+                ...settings.hatch,
+                hatchModeTargetMinutes: clampHatchMinutes(Number(e.target.value)),
+              },
+            })
+          }
+        />
+      </div>
+
+      <div className={styles.field}>
+        <label>
+          <input
+            type="checkbox"
             checked={settings.reducedMotion}
             onChange={(e) => onChange({ reducedMotion: e.target.checked })}
           />{" "}
-          Reduced motion
+          Reduced motion (limits egg / critter animation)
         </label>
       </div>
 

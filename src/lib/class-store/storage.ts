@@ -36,6 +36,7 @@ export function emptyProgress(classId: string): ClassProgress {
     classId,
     discoveries: [],
     habitats: [],
+    pendingEgg: null,
   };
 }
 
@@ -182,6 +183,45 @@ export class ClassStore {
   }
 
   getProgress(classId: string): ClassProgress {
-    return this.progress.get(classId) ?? emptyProgress(classId);
+    const existing = this.progress.get(classId);
+    if (!existing) return emptyProgress(classId);
+    return {
+      ...existing,
+      pendingEgg: existing.pendingEgg ?? null,
+      discoveries: [...existing.discoveries],
+      habitats: [...existing.habitats],
+    };
+  }
+
+  getPendingEgg(classId: string): ClassProgress["pendingEgg"] {
+    return this.getProgress(classId).pendingEgg;
+  }
+
+  setPendingEgg(
+    classId: string,
+    pending: ClassProgress["pendingEgg"],
+  ): { ok: boolean; error?: string } {
+    const current = this.getProgress(classId);
+    this.progress.set(classId, { ...current, pendingEgg: pending });
+    return this.persist();
+  }
+
+  clearPendingEgg(classId: string): { ok: boolean; error?: string } {
+    return this.setPendingEgg(classId, null);
+  }
+
+  recordDiscovery(
+    classId: string,
+    entry: ClassProgress["discoveries"][number],
+  ): void {
+    const current = this.getProgress(classId);
+    if (current.discoveries.some((d) => d.creatureId === entry.creatureId)) {
+      return;
+    }
+    this.progress.set(classId, {
+      ...current,
+      discoveries: [...current.discoveries, entry],
+    });
+    this.persist();
   }
 }

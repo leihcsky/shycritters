@@ -34,4 +34,4 @@ npm run ci           # lint + typecheck + test + build
 
 ## Phase scope
 
-Current work follows **Phase 0B** only: architecture, module boundaries, asset manifests, immersive UI skeleton, simulated volume input, tests, and CI. See PRD for later phases.
+Current work: **Phase 2** (mysterious eggs + Hatch Mode). See [docs/PRD.md](docs/PRD.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).

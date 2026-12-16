@@ -1,13 +1,17 @@
 "use client";
 
-import type { SessionPhase } from "@/lib/types";
+import type { SessionMode, SessionPhase } from "@/lib/types";
 import styles from "./classroom.module.css";
 
 interface TeacherControlsProps {
   phase: SessionPhase;
+  mode: SessionMode;
   fullscreen: boolean;
   sfxMuted: boolean;
   showSimulator: boolean;
+  startDisabled?: boolean;
+  startDisabledReason?: string | null;
+  onModeChange: (mode: "discovery" | "hatch") => void;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -24,9 +28,13 @@ interface TeacherControlsProps {
 
 export function TeacherControls({
   phase,
+  mode,
   fullscreen,
   sfxMuted,
   showSimulator,
+  startDisabled,
+  startDisabledReason,
+  onModeChange,
   onStart,
   onPause,
   onResume,
@@ -80,10 +88,30 @@ export function TeacherControls({
 
       <div className={styles.controls}>
         {idleLike ? (
+          <div className={styles.modeToggle} role="group" aria-label="Session mode">
+            <button
+              type="button"
+              className={`${styles.btn} ${mode === "discovery" ? styles.btnPrimary : ""}`}
+              onClick={() => onModeChange("discovery")}
+            >
+              Discovery
+            </button>
+            <button
+              type="button"
+              className={`${styles.btn} ${mode === "hatch" ? styles.btnPrimary : ""}`}
+              onClick={() => onModeChange("hatch")}
+            >
+              Hatch Mode
+            </button>
+          </div>
+        ) : null}
+        {idleLike ? (
           <button
             type="button"
             className={`${styles.btn} ${styles.btnPrimary}`}
             onClick={onStart}
+            disabled={startDisabled}
+            title={startDisabledReason ?? undefined}
           >
             Start
           </button>

@@ -22,9 +22,15 @@ export interface DiscoveryTiming {
 export interface HatchTiming {
   fusionEggAfterMinutes: number;
   fusionHatchAfterMinutes: number;
-  /** Independent Hatch Mode target minutes */
+  /**
+   * Independent Hatch Mode target minutes.
+   * Presets 2/5/10/15/20; custom allowed in 1–60.
+   */
   hatchModeTargetMinutes: number;
 }
+
+/** Teacher-facing Hatch Mode duration presets (minutes). */
+export const HATCH_MODE_PRESETS = [2, 5, 10, 15, 20] as const;
 
 /** Preset classroom activity — each uses a different comfort ceiling */
 export type ClassroomActivity = "silent" | "independent" | "partner";

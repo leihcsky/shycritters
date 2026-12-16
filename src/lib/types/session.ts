@@ -15,12 +15,31 @@ export type RunningSubstate = "quiet" | "pending" | "loud" | "recovering";
 
 export type SessionMode = "discovery" | "hatch" | "demo";
 
+export type EggStagePercent = 0 | 20 | 50 | 80 | 100;
+export type EggVariant = "gold" | "blue" | "star";
+export type EggKind = "fusion" | "hatch";
+export type EggRevealState =
+  | "none"
+  | "revealing"
+  | "awaiting"
+  | "dismissed"
+  | "deferred";
+
 export interface EggProgress {
+  /** Stable id — hatch completion is idempotent per eggId */
+  eggId: string;
+  kind: EggKind;
   present: boolean;
-  /** 0 | 20 | 50 | 80 | 100 */
-  stagePercent: number;
+  stagePercent: EggStagePercent;
   effectiveSeconds: number;
   targetSeconds: number;
+  /** Design variant (Batch 01); not sequential stage art */
+  variant: EggVariant;
+  /** Chosen at egg creation so refresh does not re-roll */
+  rewardCreatureId: string;
+  revealState: EggRevealState;
+  /** True after hatch-completed has been committed once */
+  completed: boolean;
 }
 
 export interface SessionCreatureInstance {

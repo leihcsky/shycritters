@@ -1,4 +1,5 @@
 import type { DiscoveredCreature, HabitatResident } from "./creatures";
+import type { EggProgress } from "./session";
 
 export interface ClassProfile {
   id: string;
@@ -16,10 +17,21 @@ export interface HabitatProgress {
   residents: HabitatResident[];
 }
 
+/** Incomplete egg saved across refresh / session end (Phase 2 minimal). */
+export interface PendingEggSave {
+  classId: string;
+  sceneId: string;
+  sessionSeed: string;
+  egg: EggProgress;
+  savedAt: string;
+}
+
 export interface ClassProgress {
   classId: string;
   discoveries: DiscoveredCreature[];
   habitats: HabitatProgress[];
+  /** At most one unfinished egg per class (Phase 2) */
+  pendingEgg: PendingEggSave | null;
 }
 
 export const DEFAULT_CLASS_ID = "default";
