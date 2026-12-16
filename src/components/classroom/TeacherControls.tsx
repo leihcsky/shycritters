@@ -21,6 +21,8 @@ interface TeacherControlsProps {
   onToggleFullscreen: () => void;
   onOpenSettings: () => void;
   onOpenClass: () => void;
+  onOpenCodex: () => void;
+  onOpenHabitat: () => void;
   onOpenSimulator: () => void;
   hideChrome: boolean;
   onRevealChrome?: () => void;
@@ -44,6 +46,8 @@ export function TeacherControls({
   onToggleFullscreen,
   onOpenSettings,
   onOpenClass,
+  onOpenCodex,
+  onOpenHabitat,
   onOpenSimulator,
   hideChrome,
   onRevealChrome,
@@ -60,6 +64,12 @@ export function TeacherControls({
         <div className={`${styles.controls} ${styles.controlsTop}`}>
           <button type="button" className={styles.btn} onClick={onOpenClass}>
             Class
+          </button>
+          <button type="button" className={styles.btn} onClick={onOpenCodex}>
+            Codex
+          </button>
+          <button type="button" className={styles.btn} onClick={onOpenHabitat}>
+            Habitat
           </button>
           <button type="button" className={styles.btn} onClick={onOpenSettings}>
             Settings

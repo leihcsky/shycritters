@@ -1,14 +1,16 @@
 import type {
   ClassProgress,
+  HabitatProgress,
   HatchRecord,
   PendingEggSave,
 } from "@/lib/types/class";
 import {
   CLASS_PROGRESS_VERSION,
+  HABITAT_DECOR_INTERVAL_SECONDS,
   PENDING_EGG_VERSION,
 } from "@/lib/types/class";
 import type { EggProgress, SessionMode } from "@/lib/types/session";
-import type { DiscoveredCreature } from "@/lib/types/creatures";
+import type { DiscoveredCreature, HabitatResident } from "@/lib/types/creatures";
 
 /** Normalize / migrate any stored progress blob to current schema. */
 export function migrateClassProgress(
@@ -26,22 +28,86 @@ export function migrateClassProgress(
 
   if (!raw || typeof raw !== "object") return base;
   const data = raw as Partial<ClassProgress> & {
-    pendingEgg?: PendingEggSave | (PendingEggSave & { mode?: string }) | null;
+    pendingEgg?: PendingEggSave | null;
   };
 
   const discoveries = Array.isArray(data.discoveries) ? data.discoveries : [];
-  const habitats = Array.isArray(data.habitats) ? data.habitats : [];
   const hatches = Array.isArray(data.hatches)
     ? data.hatches.filter(isHatchRecord)
     : [];
+  const habitats = Array.isArray(data.habitats)
+    ? data.habitats.map((h) => migrateHabitat(classId, h))
+    : [];
 
-  return {
+  let progress: ClassProgress = {
     version: CLASS_PROGRESS_VERSION,
     classId: typeof data.classId === "string" ? data.classId : classId,
     discoveries,
     hatches,
     habitats,
     pendingEgg: migratePendingEgg(classId, data.pendingEgg ?? null),
+  };
+
+  // Backfill residents from Phase 2.1 hatch history (eggId idempotent).
+  progress = syncResidentsFromHatches(progress);
+  return progress;
+}
+
+function migrateHabitat(classId: string, raw: unknown): HabitatProgress {
+  if (!raw || typeof raw !== "object") {
+    return emptyHabitat(classId, "forest");
+  }
+  const data = raw as Partial<HabitatProgress>;
+  const sceneId = typeof data.sceneId === "string" ? data.sceneId : "forest";
+  const residents = Array.isArray(data.residents)
+    ? data.residents.map(normalizeResident).filter(Boolean) as HabitatResident[]
+    : [];
+  return {
+    classId: typeof data.classId === "string" ? data.classId : classId,
+    sceneId,
+    effectiveSecondsRemainder: Math.max(
+      0,
+      Number(data.effectiveSecondsRemainder) || 0,
+    ),
+    unlockedDecorIds: Array.isArray(data.unlockedDecorIds)
+      ? data.unlockedDecorIds.filter((id) => typeof id === "string")
+      : [],
+    residents,
+    committedQuietBySeed:
+      data.committedQuietBySeed && typeof data.committedQuietBySeed === "object"
+        ? { ...data.committedQuietBySeed }
+        : {},
+  };
+}
+
+function normalizeResident(raw: unknown): HabitatResident | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<HabitatResident> & { creatureId?: string };
+  if (typeof r.creatureId !== "string") return null;
+  const eggId = typeof r.eggId === "string" ? r.eggId : undefined;
+  const residentId =
+    typeof r.residentId === "string"
+      ? r.residentId
+      : eggId ?? `legacy_${r.creatureId}_${r.arrivedAt ?? "0"}`;
+  return {
+    residentId,
+    eggId,
+    creatureId: r.creatureId,
+    arrivedAt:
+      typeof r.arrivedAt === "string" ? r.arrivedAt : new Date().toISOString(),
+    source: r.source === "discovery" ? "discovery" : "hatch",
+    sceneId: typeof r.sceneId === "string" ? r.sceneId : "forest",
+  };
+}
+
+export function emptyHabitat(classId: string, sceneId: string): HabitatProgress {
+  return {
+    classId,
+    sceneId,
+    effectiveSecondsRemainder: 0,
+    unlockedDecorIds: [],
+    residents: [],
+    committedQuietBySeed: {},
   };
 }
 
@@ -123,9 +189,58 @@ export type CompleteHatchResult =
   | { ok: true; alreadyCompleted: boolean; record: HatchRecord }
   | { ok: false; error: string };
 
+function clearPendingIfMatches(
+  pending: PendingEggSave | null,
+  eggId: string,
+): PendingEggSave | null {
+  if (!pending) return null;
+  if (pending.egg.eggId === eggId) return null;
+  // Different egg in progress — leave it alone.
+  return pending;
+}
+
+/**
+ * Ensure habitat residents exist for every HatchRecord (eggId idempotent).
+ * Compatible with Phase 2.1 hatch history that had no residents yet.
+ */
+export function syncResidentsFromHatches(progress: ClassProgress): ClassProgress {
+  let habitats = [...progress.habitats];
+  let changed = false;
+
+  for (const hatch of progress.hatches) {
+    let habitat = habitats.find((h) => h.sceneId === hatch.sceneId);
+    if (!habitat) {
+      habitat = emptyHabitat(progress.classId, hatch.sceneId);
+      habitats = [...habitats, habitat];
+      changed = true;
+    }
+    if (habitat.residents.some((r) => r.eggId === hatch.eggId || r.residentId === hatch.eggId)) {
+      continue;
+    }
+    const resident: HabitatResident = {
+      residentId: hatch.eggId,
+      eggId: hatch.eggId,
+      creatureId: hatch.creatureId,
+      arrivedAt: hatch.completedAt,
+      source: "hatch",
+      sceneId: hatch.sceneId,
+    };
+    habitats = habitats.map((h) =>
+      h.sceneId === habitat!.sceneId
+        ? { ...h, residents: [...h.residents, resident] }
+        : h,
+    );
+    changed = true;
+  }
+
+  if (!changed) return progress;
+  return { ...progress, version: CLASS_PROGRESS_VERSION, habitats };
+}
+
 /**
  * Single atomic hatch completion against one progress snapshot:
- * hatch record (eggId idempotent) + species discovery + clear pending egg.
+ * hatch record (eggId idempotent) + species discovery + resident +
+ * clear pending only when pending.eggId matches.
  */
 export function applyCompleteHatch(
   progress: ClassProgress,
@@ -146,12 +261,14 @@ export function applyCompleteHatch(
       source: "hatch",
       sessionSeed: existing.sessionSeed,
     });
+    let next: ClassProgress = {
+      ...progress,
+      discoveries,
+      pendingEgg: clearPendingIfMatches(progress.pendingEgg, input.egg.eggId),
+    };
+    next = syncResidentsFromHatches(next);
     return {
-      progress: {
-        ...progress,
-        discoveries,
-        pendingEgg: null,
-      },
+      progress: next,
       result: { ok: true, alreadyCompleted: true, record: existing },
     };
   }
@@ -174,16 +291,97 @@ export function applyCompleteHatch(
     sessionSeed: input.sessionSeed,
   });
 
+  let next: ClassProgress = {
+    ...progress,
+    version: CLASS_PROGRESS_VERSION,
+    hatches: [...progress.hatches, record],
+    discoveries,
+    pendingEgg: clearPendingIfMatches(progress.pendingEgg, input.egg.eggId),
+  };
+  next = syncResidentsFromHatches(next);
+
+  return {
+    progress: next,
+    result: { ok: true, alreadyCompleted: false, record },
+  };
+}
+
+/**
+ * Commit session effective quiet time into habitat remainder / decor unlocks.
+ * Idempotent per sessionSeed — only the delta beyond prior commits is applied.
+ */
+export function applyHabitatGrowth(
+  progress: ClassProgress,
+  input: {
+    sceneId: string;
+    sessionSeed: string;
+    effectiveQuietSeconds: number;
+    /** Decor ids in unlock order */
+    decorOrder: string[];
+  },
+): { progress: ClassProgress; unlockedNow: string[]; deltaSeconds: number } {
+  const quiet = Math.max(0, input.effectiveQuietSeconds);
+  let habitats = [...progress.habitats];
+  let habitat = habitats.find((h) => h.sceneId === input.sceneId);
+  if (!habitat) {
+    habitat = emptyHabitat(progress.classId, input.sceneId);
+    habitats = [...habitats, habitat];
+  }
+
+  const already = habitat.committedQuietBySeed[input.sessionSeed] ?? 0;
+  const delta = Math.max(0, quiet - already);
+  if (delta <= 0) {
+    return { progress, unlockedNow: [], deltaSeconds: 0 };
+  }
+
+  let remainder = habitat.effectiveSecondsRemainder + delta;
+  const unlocked = [...habitat.unlockedDecorIds];
+  const unlockedNow: string[] = [];
+
+  for (const decorId of input.decorOrder) {
+    if (unlocked.includes(decorId)) continue;
+    if (remainder < HABITAT_DECOR_INTERVAL_SECONDS) break;
+    remainder -= HABITAT_DECOR_INTERVAL_SECONDS;
+    unlocked.push(decorId);
+    unlockedNow.push(decorId);
+  }
+
+  const nextHabitat: HabitatProgress = {
+    ...habitat,
+    effectiveSecondsRemainder: remainder,
+    unlockedDecorIds: unlocked,
+    committedQuietBySeed: {
+      ...habitat.committedQuietBySeed,
+      [input.sessionSeed]: quiet,
+    },
+  };
+
+  habitats = habitats.map((h) =>
+    h.sceneId === input.sceneId ? nextHabitat : h,
+  );
+  if (!habitats.some((h) => h.sceneId === input.sceneId)) {
+    habitats.push(nextHabitat);
+  }
+
   return {
     progress: {
       ...progress,
       version: CLASS_PROGRESS_VERSION,
-      hatches: [...progress.hatches, record],
-      discoveries,
-      pendingEgg: null,
+      habitats,
     },
-    result: { ok: true, alreadyCompleted: false, record },
+    unlockedNow,
+    deltaSeconds: delta,
   };
+}
+
+export function getHabitat(
+  progress: ClassProgress,
+  sceneId: string,
+): HabitatProgress {
+  return (
+    progress.habitats.find((h) => h.sceneId === sceneId) ??
+    emptyHabitat(progress.classId, sceneId)
+  );
 }
 
 function ensureDiscovery(
@@ -202,4 +400,11 @@ export function classKnownCreatureIds(progress: ClassProgress): string[] {
   for (const d of progress.discoveries) ids.add(d.creatureId);
   for (const h of progress.hatches) ids.add(h.creatureId);
   return [...ids];
+}
+
+export interface CodexEntry {
+  creatureId: string;
+  discovered: boolean;
+  discoveredAt: string | null;
+  source: DiscoveredCreature["source"] | null;
 }

@@ -23,7 +23,15 @@ export interface DiscoveredCreature {
 }
 
 export interface HabitatResident {
+  /**
+   * Stable resident id. For hatch-sourced residents this equals eggId
+   * (idempotent — same egg never creates two residents).
+   */
+  residentId: string;
+  /** Present when source is hatch — same as residentId */
+  eggId?: string;
   creatureId: string;
   arrivedAt: string;
   source: CreatureSource;
+  sceneId: string;
 }

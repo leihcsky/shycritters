@@ -1,30 +1,40 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 2.1（shipped）**
+Current phase: **Phase 3（shipped）**
 
 ## Summary
 
-Phase 2.1 targeted fixes on top of Phase 2 hatch: unfinished-egg autosave (create / 5s / stage / pause / end / hide — not every tick), `HatchRecord` + `completeHatch` idempotency, Hatch Mode isolation from Discovery, Continue/Discard with confirm, reveal sprite + defer/re-show, class-history reward preference, resume clock re-anchor.
+Phase 3: class CRUD with isolation, codex, hatch→habitat residents (eggId idempotent), decor growth (10 min + remainder), IndexedDB progress persistence (settings stay in localStorage). Includes Phase 3 prerequisite fixes: audio release on Hatch Finish, discard guards, save-failure backoff, completeHatch pending match, visibility re-anchor.
 
-## Phase 2.1 checklist
+## Phase 3 prerequisites
 
 | Item | Status |
 | --- | --- |
-| Save egg on create; autosave ≤5s + stage/pause/end/hide | Done |
-| Restore eggId / reward / variant / targets / kind / scene / mode | Done |
-| No reward re-roll on refresh | Done |
-| No localStorage write every gameplay tick | Done |
-| `HatchRecord` keyed by eggId; discoveries separate | Done |
-| Unified `completeHatch` (hatches + discovery + clear pending) | Done |
-| Storage failure / duplicate / legacy migration handled | Done |
-| Hatch Mode skips ordinary Discovery | Done |
-| Mid-session settings rules documented in Settings UI | Done |
-| Continue hatching / Discard egg (+ confirm) | Done |
-| Reveal shows sprite + name; dismiss/defer/re-show; remove egg | Done |
-| Formal stage-art swap via `resolveEggSprite` + manifest.stages | Done |
-| Resume / hidden gap does not backfill effective time | Done |
-| Habitat / full codex UI | Deferred (Phase 3) |
+| Stop mic/engine on Hatch Finish / completed|ended|error | Done |
+| Discard clears session + blocks autosave resurrection | Done |
+| End → Discard → Refresh regression | Done |
+| Autosave failure backoff (not every tick) | Done |
+| Hatch persist failure + retry (`completeHatchAsync`) | Done |
+| `completeHatch` clears pending only when eggId matches | Done |
+| No duplicate residents for same eggId | Done |
+| Visible again: re-anchor clock, drop stale sample | Done |
+
+## Phase 3 checklist
+
+| Item | Status |
+| --- | --- |
+| 3A Class create / rename / switch / delete (+ confirm) | Done |
+| Active session blocks class switch | Done |
+| Progress isolated per class | Done |
+| IndexedDB progress + LS→IDB migration (settings in LS) | Done |
+| 3B Codex: discovered/undiscovered, silhouette, date/source | Done |
+| Species dedupe by creatureId (≠ resident count) | Done |
+| 3C Residents from HatchRecord (eggId idempotent) | Done |
+| Backfill residents from Phase 2.1 hatches | Done |
+| 3D Decor unlock every 600s effective; remainder across sessions | Done |
+| Growth idempotent per sessionSeed | Done |
+| Phase 4 / Demo / share / login | Out of scope |
 
 ## Test commands & results
 
@@ -36,14 +46,14 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | --- | --- | --- |
 | typecheck | Pass | |
 | lint | Pass | |
-| test | Pass | **17 files, 86 tests** |
+| test | Pass | **18 files, 91 tests** |
 | build | Pass | Next.js 15.5.29 static export |
-| GitHub Actions | Pass | [run 49684447721](https://github.com/leihcsky/shycritters/actions/runs/49684447721) |
+| GitHub Actions | Confirm after push | |
 
 ## Unverified on device
 
-Real refresh mid-hatch, projector reveal readability, quota-exceeded UX, long background resume on Chromebook.
+IndexedDB on locked-down school Chromebooks, class switch mid-pause UX, projector habitat/codex readability, long multi-session decor unlock.
 
 ## Out of scope
 
-Phase 3 class/codex/habitat UI; Phase 4 multi-habitat; Phase 5 demo/share/SEO; art redesign.
+Phase 4 multi-habitat art; Phase 5 demo/share/SEO; login / paid / shop systems; art redesign.

@@ -11,10 +11,15 @@ export interface ClassProfile {
 export interface HabitatProgress {
   classId: string;
   sceneId: string;
-  /** Remainder seconds toward next 10-minute decor unlock */
+  /** Remainder seconds toward next 10-minute (600s) decor unlock */
   effectiveSecondsRemainder: number;
   unlockedDecorIds: string[];
   residents: HabitatResident[];
+  /**
+   * Quiet seconds already committed per session seed — prevents double-counting
+   * across pause / refresh / resume for the same classroom session.
+   */
+  committedQuietBySeed: Record<string, number>;
 }
 
 /**
@@ -46,7 +51,7 @@ export interface PendingEggSave {
 }
 
 export interface ClassProgress {
-  /** 1 = Phase 2 pending only; 2 = + hatches[] */
+  /** 1 = Phase 2 pending; 2 = + hatches; 3 = habitat residents/growth fields */
   version: number;
   classId: string;
   discoveries: DiscoveredCreature[];
@@ -60,5 +65,7 @@ export interface ClassProgress {
 export const DEFAULT_CLASS_ID = "default";
 export const DEFAULT_CLASS_NAME = "My Class";
 export const SUGGESTED_CLASS_LIMIT = 10;
-export const CLASS_PROGRESS_VERSION = 2;
+export const CLASS_PROGRESS_VERSION = 3;
 export const PENDING_EGG_VERSION = 1;
+/** Seconds of effective quiet per decor unlock (PRD: 10 minutes) */
+export const HABITAT_DECOR_INTERVAL_SECONDS = 600;

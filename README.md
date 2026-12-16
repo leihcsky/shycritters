@@ -34,4 +34,4 @@ npm run ci           # lint + typecheck + test + build
 
 ## Phase scope
 
-Current work: **Phase 2** (mysterious eggs + Hatch Mode). See [docs/PRD.md](docs/PRD.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+Current work: **Phase 3** (classes, codex, habitat). See [docs/PRD.md](docs/PRD.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).

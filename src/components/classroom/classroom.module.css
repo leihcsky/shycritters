@@ -258,6 +258,68 @@
   z-index: 8;
 }
 
+.classList,
+.codexList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.classRow,
+.codexRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.codexRow {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.codexThumb {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.codexThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.codexSilhouette img {
+  filter: brightness(0) opacity(0.55);
+}
+
+.panelSectionTitle {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.95rem;
+  font-family: var(--font-fraunces), var(--sc-font-display);
+}
+
+.field input[type="text"],
+.field input:not([type]),
+.field input[type="number"] {
+  width: 100%;
+  margin: 0.35rem 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--sc-panel-border);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--sc-text);
+}
+
 @keyframes revealIn {
   from {
     opacity: 0;
