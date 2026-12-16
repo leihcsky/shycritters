@@ -3,6 +3,7 @@ import type { CreatureDefinition } from "@/lib/types";
 /**
  * Forest vertical slice — six confirmed creatures.
  * Visuals referenced by visualId; formal art delivered separately via manifests.
+ * Scales are relative to Leaf Fox (= 1) and may be tuned against silhouettes.
  */
 export const FOREST_SIX: CreatureDefinition[] = [
   {
@@ -12,6 +13,14 @@ export const FOREST_SIX: CreatureDefinition[] = [
     habitat: "forest",
     activityZone: "ground",
     visualId: "leaf-fox",
+    sizeCategory: "medium",
+    baseScale: 1,
+    movementType: "ground-walk",
+    movementSpeedRange: [0.035, 0.055],
+    idleDurationRange: [1.8, 4.2],
+    groundAnchor: { x: 0.5, y: 0.97 },
+    animationProfile: "walk-loop",
+    preferredMotion: "walk",
   },
   {
     id: "moss-dragon",
@@ -20,6 +29,14 @@ export const FOREST_SIX: CreatureDefinition[] = [
     habitat: "forest",
     activityZone: "ground",
     visualId: "moss-dragon",
+    sizeCategory: "large",
+    baseScale: 1.35,
+    movementType: "slow-walk",
+    movementSpeedRange: [0.018, 0.032],
+    idleDurationRange: [2.5, 5.5],
+    groundAnchor: { x: 0.5, y: 0.96 },
+    animationProfile: "walk-loop",
+    preferredMotion: "walk",
   },
   {
     id: "cloud-bunny",
@@ -28,6 +45,14 @@ export const FOREST_SIX: CreatureDefinition[] = [
     habitat: "forest",
     activityZone: "low-air",
     visualId: "cloud-bunny",
+    sizeCategory: "small",
+    baseScale: 0.75,
+    movementType: "hop",
+    movementSpeedRange: [0.04, 0.07],
+    idleDurationRange: [1.2, 3.0],
+    groundAnchor: { x: 0.5, y: 0.95 },
+    animationProfile: "hop-loop",
+    preferredMotion: "hop",
   },
   {
     id: "mushroom-sprite",
@@ -36,6 +61,14 @@ export const FOREST_SIX: CreatureDefinition[] = [
     habitat: "forest",
     activityZone: "ground",
     visualId: "mushroom-sprite",
+    sizeCategory: "tiny",
+    baseScale: 0.55,
+    movementType: "short-hop",
+    movementSpeedRange: [0.028, 0.045],
+    idleDurationRange: [1.5, 3.5],
+    groundAnchor: { x: 0.5, y: 0.98 },
+    animationProfile: "hop-loop",
+    preferredMotion: "bob",
   },
   {
     id: "sky-chirper",
@@ -44,6 +77,14 @@ export const FOREST_SIX: CreatureDefinition[] = [
     habitat: "forest",
     activityZone: "mid-air",
     visualId: "sky-chirper",
+    sizeCategory: "small",
+    baseScale: 0.65,
+    movementType: "fly",
+    movementSpeedRange: [0.05, 0.09],
+    idleDurationRange: [0.8, 2.2],
+    groundAnchor: { x: 0.5, y: 0.72 },
+    animationProfile: "fly-loop",
+    preferredMotion: "fly",
   },
   {
     id: "firefly-deer",
@@ -52,5 +93,13 @@ export const FOREST_SIX: CreatureDefinition[] = [
     habitat: "forest",
     activityZone: "ground",
     visualId: "firefly-deer",
+    sizeCategory: "huge",
+    baseScale: 1.55,
+    movementType: "slow-walk",
+    movementSpeedRange: [0.015, 0.028],
+    idleDurationRange: [2.8, 6.0],
+    groundAnchor: { x: 0.5, y: 0.97 },
+    animationProfile: "walk-loop",
+    preferredMotion: "walk",
   },
 ];

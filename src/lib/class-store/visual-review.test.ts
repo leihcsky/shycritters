@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPhase4AProgress,
   buildPhase4ASession,
+  densityCount,
   parsePhase4AScenario,
 } from "./visual-review";
 
@@ -22,6 +23,31 @@ describe("phase 4A visual review fixtures", () => {
     expect(
       buildPhase4AProgress("decor").habitats[0]?.unlockedDecorIds,
     ).toEqual(["rock", "grass", "berry-bush", "termite-mound"]);
+  });
+
+  it("parses six and density scenarios", () => {
+    expect(parsePhase4AScenario("six")).toBe("six");
+    expect(parsePhase4AScenario("d5")).toBe("d5");
+    expect(parsePhase4AScenario("d60")).toBe("d60");
+    expect(parsePhase4AScenario("d7")).toBeNull();
+    expect(densityCount("d40")).toBe(40);
+    expect(densityCount("six")).toBeNull();
+    expect(densityCount("many")).toBeNull();
+  });
+
+  it("seeds six forest creatures and dN residents", () => {
+    const six = buildPhase4AProgress("six").habitats[0]?.residents ?? [];
+    expect(six).toHaveLength(6);
+    expect(new Set(six.map((r) => r.creatureId)).size).toBe(6);
+    for (const scenario of ["d5", "d10", "d20", "d40", "d60"] as const) {
+      expect(buildPhase4AProgress(scenario).habitats[0]?.residents).toHaveLength(
+        densityCount(scenario)!,
+      );
+    }
+    const session = buildPhase4ASession("d20").session;
+    expect(session.phase).toBe("running");
+    expect(session.runningSubstate).toBe("quiet");
+    expect(session.creatures).toHaveLength(0);
   });
 
   it("builds hatch reveal and noise session overlays", () => {

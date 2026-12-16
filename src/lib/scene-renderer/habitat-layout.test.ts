@@ -29,8 +29,24 @@ describe("habitat layout", () => {
       seed: "class",
       rotationOffset: 3,
     });
-    expect(placed.length).toBe(MAX_VISIBLE_RESIDENTS);
+    expect(placed.length).toBe(Math.min(12, MAX_VISIBLE_RESIDENTS));
     expect(new Set(placed.map((p) => p.residentId)).size).toBe(placed.length);
+
+    const many = Array.from({ length: MAX_VISIBLE_RESIDENTS + 4 }, (_, i) => ({
+      residentId: `egg_b_${i}`,
+      eggId: `egg_b_${i}`,
+      creatureId: listCreatures("forest")[i % 6]!.id,
+      arrivedAt: `2026-02-${String((i % 28) + 1).padStart(2, "0")}T00:00:00.000Z`,
+      source: "hatch" as const,
+      sceneId: "forest",
+    }));
+    const capped = layoutResidents({
+      residents: many,
+      roster: listCreatures("forest"),
+      seed: "class",
+      rotationOffset: 1,
+    });
+    expect(capped.length).toBe(MAX_VISIBLE_RESIDENTS);
   });
 
   it("detects fully grown habitat", () => {

@@ -15,7 +15,13 @@ export type Phase4AScenario =
   | "many"
   | "decor"
   | "hatch"
-  | "noise";
+  | "noise"
+  | "six"
+  | "d5"
+  | "d10"
+  | "d20"
+  | "d40"
+  | "d60";
 
 export const PHASE4A_SCENARIOS: Phase4AScenario[] = [
   "empty",
@@ -24,7 +30,26 @@ export const PHASE4A_SCENARIOS: Phase4AScenario[] = [
   "decor",
   "hatch",
   "noise",
+  "six",
+  "d5",
+  "d10",
+  "d20",
+  "d40",
+  "d60",
 ];
+
+const DENSITY_COUNTS: Partial<Record<Phase4AScenario, number>> = {
+  d5: 5,
+  d10: 10,
+  d20: 20,
+  d40: 40,
+  d60: 60,
+};
+
+/** Resident count for dN density fixtures; null for every other scenario. */
+export function densityCount(scenario: Phase4AScenario): number | null {
+  return DENSITY_COUNTS[scenario] ?? null;
+}
 
 export function parsePhase4AScenario(
   value: string | null | undefined,
@@ -138,6 +163,38 @@ export function buildPhase4AProgress(
           effectiveSecondsRemainder: 0,
         }),
       );
+    case "six":
+      return baseProgress(
+        classId,
+        forestHabitat({
+          classId,
+          residents: FOREST_CREATURE_IDS.map((id, i) =>
+            resident(id, i, `review_egg_six_${i}`),
+          ),
+          unlockedDecorIds: ["rock", "grass"],
+        }),
+      );
+    case "d5":
+    case "d10":
+    case "d20":
+    case "d40":
+    case "d60": {
+      const count = densityCount(scenario) ?? 0;
+      return baseProgress(
+        classId,
+        forestHabitat({
+          classId,
+          residents: Array.from({ length: count }, (_, i) =>
+            resident(
+              FOREST_CREATURE_IDS[i % FOREST_CREATURE_IDS.length]!,
+              i,
+              `review_egg_${scenario}_${i}`,
+            ),
+          ),
+          unlockedDecorIds: ["rock", "grass"],
+        }),
+      );
+    }
     case "hatch":
     case "noise":
       return baseProgress(
@@ -247,6 +304,16 @@ export function buildPhase4ASession(
       };
     case "decor":
       return { session: { ...base, creatures: [] } };
+    case "six":
+    case "d5":
+    case "d10":
+    case "d20":
+    case "d40":
+    case "d60":
+      // Density fixtures: residents carry the load; no discoveries.
+      return {
+        session: { ...base, discoveredIds: [], creatures: [] },
+      };
     case "hatch":
       return {
         session: {
@@ -291,6 +358,14 @@ export function phase4ALabel(scenario: Phase4AScenario): string {
       return "Hatch reveal";
     case "noise":
       return "Noise feedback (Shy)";
+    case "six":
+      return "Six residents (one of each forest creature)";
+    case "d5":
+    case "d10":
+    case "d20":
+    case "d40":
+    case "d60":
+      return `Density: ${densityCount(scenario)} residents`;
     default:
       return scenario;
   }

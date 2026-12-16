@@ -2,7 +2,8 @@ import type { HabitatResident } from "@/lib/types/creatures";
 import type { CreatureDefinition } from "@/lib/types/creatures";
 import { placeCreature } from "./layout";
 
-export const MAX_VISIBLE_RESIDENTS = 8;
+/** Soft production cap — density fixtures may raise via maxVisible. */
+export const MAX_VISIBLE_RESIDENTS = 16;
 
 export interface PlacedResident {
   residentId: string;

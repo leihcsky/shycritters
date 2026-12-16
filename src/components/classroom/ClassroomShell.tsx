@@ -27,42 +27,52 @@ import { buildCodexEntries } from "@/lib/class-store/codex";
 import {
   buildPhase4AProgress,
   buildPhase4ASession,
+  densityCount,
   parsePhase4AScenario,
   phase4ALabel,
   type Phase4AScenario,
 } from "@/lib/class-store/visual-review";
 import { listCreatures } from "@/lib/creature-registry";
 import {
+  DEFAULT_MAX_VISIBLE_ACTORS,
   habitatFullyGrown,
-  layoutResidents,
   layoutUnlockedDecor,
+  type ActorSpawn,
 } from "@/lib/scene-renderer";
 import {
   createGameplayRuntime,
   createHatchModeEgg,
   createSession,
-  feedbackVisualFlags,
   initialDiscoveryThreshold,
   reduceSession,
   resolveEggSprite,
   tickGameplay,
   type GameplayRuntime,
 } from "@/lib/session-engine";
-import type { AppSettings, EggProgress, PendingEggSave, SessionState } from "@/lib/types";
+import type {
+  AppSettings,
+  EggProgress,
+  PendingEggSave,
+  SessionState,
+} from "@/lib/types";
 import type { AnimationKind } from "@/lib/types/assets";
 import { ClassPanel } from "./ClassPanel";
+import { ClassroomHud } from "./ClassroomHud";
 import { CodexPanel } from "./CodexPanel";
 import { DevVolumeSimulator } from "./DevVolumeSimulator";
 import { FloatingPanel } from "./FloatingPanel";
 import { HabitatPanel } from "./HabitatPanel";
+import { LivingCreatures } from "./LivingCreatures";
 import { SceneViewport } from "./SceneViewport";
 import { SettingsPanel } from "./SettingsPanel";
-import { TeacherControls } from "./TeacherControls";
 import styles from "./classroom.module.css";
 
-type PanelId = "settings" | "class" | "simulator" | "codex" | "habitat" | null;
+type PanelId =
+  "settings" | "class" | "simulator" | "codex" | "habitat" | "help" | null;
 
 const AUTOSAVE_INTERVAL_MS = 5000;
+/** Milliseconds of inactivity (while running, no panels/banners) before the HUD fades. */
+const CHROME_IDLE_HIDE_MS = 5000;
 
 /** Decor ids in unlock order — drives habitat growth commits. */
 const FOREST_DECOR_ORDER: string[] = [...FOREST_DECOR_BATCH01]
@@ -110,15 +120,17 @@ export function ClassroomShell() {
   const pendingSaveRef = useRef<PendingEggSave | null>(null);
   const pendingHatchCommitRef = useRef<PendingHatchCommit | null>(null);
   const hatchRetryInFlightRef = useRef(false);
-  const hydratePromiseRef = useRef<ReturnType<ClassStore["hydrateProgress"]> | null>(
-    null,
-  );
+  const hydratePromiseRef = useRef<ReturnType<
+    ClassStore["hydrateProgress"]
+  > | null>(null);
   const mountedRef = useRef(false);
   const autosaveInFlightRef = useRef(false);
   /** Eggs the teacher explicitly discarded — never re-written by autosave. */
   const discardedEggIdsRef = useRef(new Set<string>());
 
-  const [settings, setSettings] = useState<AppSettings>(() => store.getSettings());
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    store.getSettings(),
+  );
   const [session, setSession] = useState<SessionState>(() =>
     createSession({ sceneId: "forest", creatures: [], sfxMuted: true }),
   );
@@ -131,9 +143,12 @@ export function ClassroomShell() {
   const [fullscreen, setFullscreen] = useState(false);
   const [cssImmersive, setCssImmersive] = useState(false);
   const [chromeForced, setChromeForced] = useState(false);
+  const [chromeIdleHidden, setChromeIdleHidden] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState(false);
-  const [calibrationMessage, setCalibrationMessage] = useState<string | null>(null);
+  const [calibrationMessage, setCalibrationMessage] = useState<string | null>(
+    null,
+  );
   const [settingsTick, setSettingsTick] = useState(0);
   const [classListTick, setClassListTick] = useState(0);
   const [progressTick, setProgressTick] = useState(0);
@@ -145,7 +160,9 @@ export function ClassroomShell() {
   const [rotationMinute, setRotationMinute] = useState(() =>
     Math.floor(Date.now() / 60000),
   );
-  const [pendingPrompt, setPendingPrompt] = useState<PendingEggSave | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<PendingEggSave | null>(
+    null,
+  );
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [hatchRetry, setHatchRetry] = useState(false);
   const [phase4A, setPhase4A] = useState<Phase4AScenario | null>(null);
@@ -359,7 +376,9 @@ export function ClassroomShell() {
       const mic = createMicrophoneVolumeSource({
         getCalibration: () => settingsRef.current.calibration,
         onDeviceId: (deviceId) => {
-          if (shouldClearCalibration(settingsRef.current.calibration, deviceId)) {
+          if (
+            shouldClearCalibration(settingsRef.current.calibration, deviceId)
+          ) {
             persistSettings({ calibration: null });
             setBanner("Microphone changed — previous calibration cleared.");
           }
@@ -367,7 +386,10 @@ export function ClassroomShell() {
         onError: (err) => {
           latestSampleRef.current = null;
           // Preserve unfinished egg before leaving running.
-          void saveIncompleteEgg(sessionRef.current, { force: true, quiet: true });
+          void saveIncompleteEgg(sessionRef.current, {
+            force: true,
+            quiet: true,
+          });
           void commitHabitat(sessionRef.current);
           setBanner(err.message);
           if (err.code === "disconnected" || err.code === "permission-denied") {
@@ -447,11 +469,11 @@ export function ClassroomShell() {
       }
       setPhase4A(scenario);
       setHydrationStatus("ephemeral");
+      setMultiTabWarning(null);
       setClassListTick((n) => n + 1);
       bumpProgress();
-      setBanner(
-        `DEV Phase 4A visual review: ${phase4ALabel(scenario)} — not saved.`,
-      );
+      // No banner here: the dev badge identifies the fixture, and a banner
+      // would block HUD auto-hide during visual review.
       return () => {
         mountedRef.current = false;
       };
@@ -503,7 +525,11 @@ export function ClassroomShell() {
   }, [session.phase, stopAudioResources]);
 
   useEffect(() => {
-    if (session.phase === "idle" || session.phase === "ended" || session.phase === "completed") {
+    if (
+      session.phase === "idle" ||
+      session.phase === "ended" ||
+      session.phase === "completed"
+    ) {
       wireEngine();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -524,7 +550,10 @@ export function ClassroomShell() {
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
-        void saveIncompleteEgg(sessionRef.current, { force: true, quiet: true });
+        void saveIncompleteEgg(sessionRef.current, {
+          force: true,
+          quiet: true,
+        });
         void commitHabitat(sessionRef.current);
       } else {
         // Back in view: re-anchor and wait for a fresh sample (no backfill).
@@ -552,7 +581,9 @@ export function ClassroomShell() {
       const result = tickGameplay({
         session: current,
         settings: settingsRef.current,
-        smoothed: freshness.valid ? (latestSampleRef.current?.smoothed ?? 0) : 0,
+        smoothed: freshness.valid
+          ? (latestSampleRef.current?.smoothed ?? 0)
+          : 0,
         nowMonoMs,
         runtime: runtimeRef.current,
         roster: listCreatures("forest"),
@@ -586,7 +617,8 @@ export function ClassroomShell() {
           const revealMs = settingsRef.current.reducedMotion ? 500 : 3000;
           revealTimerRef.current = window.setTimeout(() => {
             setSession((prev) => {
-              if (!prev.egg || prev.egg.revealState !== "revealing") return prev;
+              if (!prev.egg || prev.egg.revealState !== "revealing")
+                return prev;
               return {
                 ...prev,
                 egg: { ...prev.egg, revealState: "awaiting" },
@@ -624,9 +656,11 @@ export function ClassroomShell() {
           nowMonoMs - lastAutosaveMonoMsRef.current >= AUTOSAVE_INTERVAL_MS;
         if (due && !backingOff && (forceSave || !autosaveInFlightRef.current)) {
           autosaveInFlightRef.current = true;
-          void saveIncompleteEgg(result.session, { quiet: true }).finally(() => {
-            autosaveInFlightRef.current = false;
-          });
+          void saveIncompleteEgg(result.session, { quiet: true }).finally(
+            () => {
+              autosaveInFlightRef.current = false;
+            },
+          );
         }
       }
 
@@ -660,21 +694,6 @@ export function ClassroomShell() {
 
   const scene = getForestSceneSync();
 
-  const viewportCreatures = useMemo(() => {
-    const defs = listCreatures("forest");
-    return session.creatures.map((instance) => {
-      const def = defs.find((c) => c.id === instance.creatureId);
-      const { sprite } = creatureSprite(instance.creatureId);
-      return {
-        ...instance,
-        name: def?.name ?? instance.creatureId,
-        spriteUrl: sprite.url,
-        placeholder: sprite.placeholder,
-        quality: sprite.quality,
-      };
-    });
-  }, [session.creatures]);
-
   const viewportEgg = useMemo(() => {
     if (!session.egg?.present) return null;
     const sprite = resolveEggSprite(session.egg, FOREST_EGGS_BATCH01);
@@ -697,55 +716,65 @@ export function ClassroomShell() {
     };
   }, [session.egg?.rewardCreatureId]);
 
-  // Permanent habitat (residents + unlocked decor) for the active class.
-  // classListTick / progressTick are bumped after hydrate, saves and class
-  // switches so this re-reads the store. Noise feedback is visual-only.
-  const sceneHabitat = useMemo(() => {
+  // Soft cap on simulated/drawn actors; density fixtures (?phase4a=dN) raise it.
+  const maxVisible = useMemo(() => {
+    const density = phase4A ? densityCount(phase4A) : null;
+    return density ?? DEFAULT_MAX_VISIBLE_ACTORS;
+  }, [phase4A]);
+
+  // Actor spawns for the behavior engine: every permanent resident (the engine
+  // places them) plus the in-session discovery layer. classListTick /
+  // progressTick are bumped after hydrate, saves and class switches.
+  const actorSpawns = useMemo<ActorSpawn[]>(() => {
     const habitat = store.getHabitat(activeClass.id, "forest");
-    const roster = listCreatures("forest");
-    const loud =
-      session.phase === "running" && session.runningSubstate === "loud";
-    const flags = feedbackVisualFlags(settings.feedbackMode, loud);
-    const residents = layoutResidents({
-      residents: habitat.residents,
-      roster,
-      seed: activeClass.id,
-      rotationOffset: rotationMinute,
-    }).map((placed) => {
-      const { sprite } = creatureSprite(placed.creatureId);
-      return {
-        residentId: placed.residentId,
-        name:
-          roster.find((c) => c.id === placed.creatureId)?.name ??
-          placed.creatureId,
+    const defs = listCreatures("forest");
+    const defById = new Map(defs.map((d) => [d.id, d]));
+
+    const discovery: ActorSpawn[] = [];
+    for (const instance of session.creatures) {
+      const def = defById.get(instance.creatureId);
+      if (!def) continue;
+      const { sprite } = creatureSprite(instance.creatureId);
+      discovery.push({
+        id: instance.instanceId,
+        creatureId: instance.creatureId,
+        def,
+        x: instance.x,
+        y: instance.y,
+        layer: "discovery",
         spriteUrl: sprite.url,
         placeholder: sprite.placeholder,
-        x: placed.x,
-        y: placed.y,
-        facing: placed.facing,
-        motion: placed.motion,
-        ...flags,
-      };
-    });
-    const decor = layoutUnlockedDecor(habitat.unlockedDecorIds).flatMap((placed) => {
-      const manifest = FOREST_DECOR_BATCH01.find((d) => d.id === placed.id);
-      if (!manifest) return [];
-      return [
-        {
-          id: placed.id,
-          url: manifest.asset.url,
-          x: placed.x,
-          y: placed.y,
-          zIndex: placed.zIndex,
-          name: decorLabel(placed.id),
-        },
+      });
+    }
+
+    // Reserve room for discoveries so they are never clipped by the cap.
+    const residentCap = Math.max(0, maxVisible - discovery.length);
+    let residentList = habitat.residents;
+    if (residentList.length > residentCap && residentList.length > 0) {
+      // Calm rotation through the roster when residents exceed the cap.
+      const offset = rotationMinute % residentList.length;
+      residentList = [
+        ...residentList.slice(offset),
+        ...residentList.slice(0, offset),
       ];
-    });
-    return {
-      residents,
-      decor,
-      fullyGrown: habitatFullyGrown(habitat.unlockedDecorIds, FOREST_DECOR_ORDER),
-    };
+    }
+    const residents: ActorSpawn[] = [];
+    for (const r of residentList) {
+      if (residents.length >= residentCap) break;
+      const def = defById.get(r.creatureId);
+      if (!def) continue;
+      const { sprite } = creatureSprite(r.creatureId);
+      residents.push({
+        id: r.residentId,
+        creatureId: r.creatureId,
+        def,
+        layer: "resident",
+        spriteUrl: sprite.url,
+        placeholder: sprite.placeholder,
+      });
+    }
+
+    return [...residents, ...discovery];
     // classListTick / progressTick force a re-read of store progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -753,11 +782,44 @@ export function ClassroomShell() {
     activeClass.id,
     classListTick,
     progressTick,
+    session.creatures,
+    maxVisible,
     rotationMinute,
-    session.phase,
-    session.runningSubstate,
-    settings.feedbackMode,
   ]);
+
+  // Permanent habitat decor for the active class (residents are drawn by
+  // LivingCreatures). Re-read after hydrate / saves / class switches.
+  const sceneHabitat = useMemo(() => {
+    const habitat = store.getHabitat(activeClass.id, "forest");
+    const decor = layoutUnlockedDecor(habitat.unlockedDecorIds).flatMap(
+      (placed) => {
+        const manifest = FOREST_DECOR_BATCH01.find((d) => d.id === placed.id);
+        if (!manifest) return [];
+        return [
+          {
+            id: placed.id,
+            url: manifest.asset.url,
+            x: placed.x,
+            y: placed.y,
+            zIndex: placed.zIndex,
+            name: decorLabel(placed.id),
+          },
+        ];
+      },
+    );
+    return {
+      decor,
+      fullyGrown: habitatFullyGrown(
+        habitat.unlockedDecorIds,
+        FOREST_DECOR_ORDER,
+      ),
+    };
+    // classListTick / progressTick force a re-read of store progress.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, activeClass.id, classListTick, progressTick]);
+
+  const loudNow =
+    session.phase === "running" && session.runningSubstate === "loud";
 
   async function handleStart(opts?: { continuePending?: boolean }) {
     if (hydrationBlocked) {
@@ -780,10 +842,7 @@ export function ClassroomShell() {
     // Always use a fresh session seed so habitat growth commits don't collide
     // with a prior session that shared a continued egg's old seed.
     const seed = `s_${Date.now().toString(36)}`;
-    const mode =
-      continuing && pending
-        ? pending.mode
-        : preferredMode;
+    const mode = continuing && pending ? pending.mode : preferredMode;
     const classKnown = store.knownCreatureIds(activeClass.id);
 
     let egg: EggProgress | null = null;
@@ -829,7 +888,10 @@ export function ClassroomShell() {
 
     // Persist new / resumed egg immediately (not every tick).
     if (egg && !egg.completed) {
-      const saved = await saveIncompleteEgg(started, { force: true, quiet: true });
+      const saved = await saveIncompleteEgg(started, {
+        force: true,
+        quiet: true,
+      });
       if (epoch !== startEpochRef.current) return;
       if (!saved.ok) {
         setBanner(saved.error ?? "Could not save egg progress.");
@@ -838,14 +900,22 @@ export function ClassroomShell() {
 
     try {
       wireEngine();
-      if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
+      if (
+        epoch !== startEpochRef.current ||
+        sessionRef.current.phase !== "requesting"
+      ) {
         return;
       }
       await engineRef.current.start();
-      if (epoch !== startEpochRef.current || sessionRef.current.phase !== "requesting") {
+      if (
+        epoch !== startEpochRef.current ||
+        sessionRef.current.phase !== "requesting"
+      ) {
         return;
       }
-      const granted = reduceSession(sessionRef.current, { type: "MIC_GRANTED" });
+      const granted = reduceSession(sessionRef.current, {
+        type: "MIC_GRANTED",
+      });
       setSession(granted);
       sessionRef.current = granted;
       setBanner(null);
@@ -900,7 +970,9 @@ export function ClassroomShell() {
     const hasEgg = Boolean(
       current.egg && !current.egg.completed && current.egg.present,
     );
-    const eggWrite = hasEgg ? saveIncompleteEgg(current, { force: true }) : null;
+    const eggWrite = hasEgg
+      ? saveIncompleteEgg(current, { force: true })
+      : null;
     if (!hasEgg) setBanner(null);
     runtimeRef.current = createGameplayRuntime();
     const reset = reduceSession(current, { type: "RESET" });
@@ -937,7 +1009,9 @@ export function ClassroomShell() {
   }
 
   function handleDismissReveal() {
-    const next = reduceSession(sessionRef.current, { type: "DISMISS_EGG_REVEAL" });
+    const next = reduceSession(sessionRef.current, {
+      type: "DISMISS_EGG_REVEAL",
+    });
     sessionRef.current = next;
     setSession(next);
     if (next.mode === "hatch" && next.phase === "completed") {
@@ -972,7 +1046,9 @@ export function ClassroomShell() {
         quiet: true,
       });
       // Flush whatever else is dirty in memory for the active class.
-      const flushed = await store.persistProgressAsync(store.getActiveClassId());
+      const flushed = await store.persistProgressAsync(
+        store.getActiveClassId(),
+      );
       if (eggWrite.ok && flushed.ok) {
         setBanner(null);
       } else {
@@ -1008,7 +1084,9 @@ export function ClassroomShell() {
     if (result.ok && result.cleared) {
       discardedEggIdsRef.current.add(eggId);
       if (sessionRef.current.egg?.eggId === eggId) {
-        const cleared = reduceSession(sessionRef.current, { type: "ABANDON_EGG" });
+        const cleared = reduceSession(sessionRef.current, {
+          type: "ABANDON_EGG",
+        });
         sessionRef.current = cleared;
         setSession(cleared);
       }
@@ -1067,7 +1145,10 @@ export function ClassroomShell() {
     name: string,
   ): Promise<{ ok: boolean; error?: string }> {
     if (hydrationBlocked) {
-      return { ok: false, error: "Progress is still loading — try again shortly." };
+      return {
+        ok: false,
+        error: "Progress is still loading — try again shortly.",
+      };
     }
     const created = await store.createClass(name);
     // The class may exist locally even if progress persist failed.
@@ -1083,7 +1164,10 @@ export function ClassroomShell() {
     name: string,
   ): { ok: boolean; error?: string } {
     if (hydrationBlocked) {
-      return { ok: false, error: "Progress is still loading — try again shortly." };
+      return {
+        ok: false,
+        error: "Progress is still loading — try again shortly.",
+      };
     }
     const result = store.renameClass(id, name);
     if (result.ok) setClassListTick((n) => n + 1);
@@ -1092,7 +1176,10 @@ export function ClassroomShell() {
 
   function handleSwitchClass(id: string): { ok: boolean; error?: string } {
     if (hydrationBlocked) {
-      return { ok: false, error: "Progress is still loading — try again shortly." };
+      return {
+        ok: false,
+        error: "Progress is still loading — try again shortly.",
+      };
     }
     if (sessionActive) {
       return {
@@ -1117,7 +1204,10 @@ export function ClassroomShell() {
     id: string,
   ): Promise<{ ok: boolean; error?: string }> {
     if (hydrationBlocked) {
-      return { ok: false, error: "Progress is still loading — try again shortly." };
+      return {
+        ok: false,
+        error: "Progress is still loading — try again shortly.",
+      };
     }
     const isActive = id === store.getActiveClassId();
     if (isActive && sessionActive) {
@@ -1175,7 +1265,9 @@ export function ClassroomShell() {
 
   async function runCalibration() {
     if (settings.useSimulatedInput) {
-      setCalibrationMessage("Switch off simulated volume to calibrate the microphone.");
+      setCalibrationMessage(
+        "Switch off simulated volume to calibrate the microphone.",
+      );
       return;
     }
 
@@ -1218,11 +1310,8 @@ export function ClassroomShell() {
     wireEngine();
   }
 
-  const hideChrome = (fullscreen || cssImmersive) && !chromeForced;
-  const phaseLabel =
-    session.phase === "running"
-      ? `${session.phase}/${session.runningSubstate ?? "quiet"}`
-      : session.phase;
+  const immersive = fullscreen || cssImmersive;
+  const immersiveHidden = immersive && !chromeForced;
   const over = level > settings.thresholds.partner;
   const sessionActive =
     session.phase === "running" ||
@@ -1250,21 +1339,75 @@ export function ClassroomShell() {
   const canShowDeferred =
     session.egg?.completed && session.egg.revealState === "deferred";
 
+  // Auto-hide: only while quietly running with nothing that needs attention.
+  const idleHideEligible =
+    session.phase === "running" &&
+    panel === null &&
+    !banner &&
+    !pendingPrompt &&
+    !hatchRetry &&
+    hydrationStatus !== "error" &&
+    !showReveal;
+  const idleHidden = chromeIdleHidden && idleHideEligible;
+
+  useEffect(() => {
+    if (!idleHideEligible) {
+      setChromeIdleHidden(false);
+      return;
+    }
+    let timer: number | null = null;
+    const arm = () => {
+      if (timer != null) window.clearTimeout(timer);
+      timer = window.setTimeout(
+        () => setChromeIdleHidden(true),
+        CHROME_IDLE_HIDE_MS,
+      );
+    };
+    const onActivity = () => {
+      setChromeIdleHidden(false);
+      arm();
+    };
+    arm();
+    window.addEventListener("pointermove", onActivity, { passive: true });
+    window.addEventListener("pointerdown", onActivity, { passive: true });
+    window.addEventListener("keydown", onActivity);
+    return () => {
+      if (timer != null) window.clearTimeout(timer);
+      window.removeEventListener("pointermove", onActivity);
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
+    };
+  }, [idleHideEligible]);
+
+  const showPersistChip =
+    hydrationStatus === "pending" ||
+    hydrationStatus === "loading" ||
+    hydrationStatus === "error" ||
+    hydrationStatus === "ephemeral" ||
+    persistStatus === "error";
+  const discoveryLabel =
+    session.mode === "hatch"
+      ? `Egg ${session.egg?.stagePercent ?? 0}%`
+      : `${session.discoveredIds.length}/6${
+          session.egg?.present ? ` · egg ${session.egg.stagePercent}%` : ""
+        }`;
+
   // Panel data is derived only while the panel is open.
   const codexData = (() => {
     if (panel !== "codex") return null;
     const roster = listCreatures("forest");
-    const entries = buildCodexEntries(store.getProgress(activeClass.id), roster).map(
-      (entry) => {
-        const { visual, sprite } = creatureSprite(entry.creatureId);
-        return {
-          ...entry,
-          spriteUrl: sprite.url,
-          silhouetteUrl: visual.silhouetteUrl,
-          placeholder: sprite.placeholder,
-        };
-      },
-    );
+    const entries = buildCodexEntries(
+      store.getProgress(activeClass.id),
+      roster,
+    ).map((entry) => {
+      const { visual, sprite } = creatureSprite(entry.creatureId);
+      return {
+        ...entry,
+        spriteUrl: sprite.url,
+        silhouetteUrl: visual.silhouetteUrl,
+        placeholder: sprite.placeholder,
+      };
+    });
     return {
       entries,
       discoveredCount: entries.filter((e) => e.discovered).length,
@@ -1303,15 +1446,12 @@ export function ClassroomShell() {
       className={`${styles.shell} ${cssImmersive ? styles.shellFullscreen : ""}`}
       aria-label="Shy Critters classroom"
     >
-      {!hideChrome ? (
-        <div className={styles.brand}>
-          <span className={styles.brandMark}>Classroom tool</span>
-          Shy Critters
-        </div>
-      ) : null}
-
       {phase4A ? (
-        <div className={styles.devReviewBadge} role="status">
+        <div
+          className={styles.devReviewBadge}
+          role="status"
+          title={phase4ALabel(phase4A)}
+        >
           DEV Phase 4A · {phase4A} · not saved
         </div>
       ) : null}
@@ -1324,17 +1464,26 @@ export function ClassroomShell() {
 
       <SceneViewport
         scene={scene}
-        creatures={viewportCreatures}
         egg={viewportEgg}
-        residents={sceneHabitat.residents}
         decor={sceneHabitat.decor}
         habitatFullyGrown={sceneHabitat.fullyGrown}
         reducedMotion={settings.reducedMotion}
-      />
+      >
+        <LivingCreatures
+          spawns={actorSpawns}
+          seed={activeClass.id}
+          reducedMotion={settings.reducedMotion}
+          feedbackMode={settings.feedbackMode}
+          loud={loudNow}
+          maxVisible={maxVisible}
+          paused={session.phase === "paused"}
+        />
+      </SceneViewport>
 
-      {hydrationStatus !== "ready" || persistStatus !== "idle" ? (
+      {/* Only surface persistence when something needs attention — never for "saved". */}
+      {showPersistChip ? (
         <div
-          className={`${styles.persistChip} ${
+          className={`${styles.persistChip} ${styles.persistChipImportant} ${
             persistStatus === "error" || hydrationStatus === "error"
               ? styles.persistChipError
               : ""
@@ -1347,13 +1496,9 @@ export function ClassroomShell() {
               ? "Loading progress…"
               : hydrationStatus === "error"
                 ? "Progress not loaded"
-                : hydrationStatus === "ephemeral"
-                  ? "Not saving (temporary)"
-                  : persistStatus === "saving"
-                    ? "Saving…"
-                    : persistStatus === "saved"
-                      ? "Saved"
-                      : "Save failed"}
+                : persistStatus === "error"
+                  ? "Save failed"
+                  : "Not saving (temporary)"}
           </span>
           {hydrationStatus === "ready" && showPersistRetry ? (
             <button
@@ -1525,105 +1670,122 @@ export function ClassroomShell() {
         </div>
       ) : null}
 
-      <div className={styles.statusChip} aria-live="polite">
-        <span>
-          {activeClass.name} ·{" "}
-          {sessionActive
-            ? session.mode
-            : preferredMode}{" "}
-          · {phaseLabel}
-          {session.sfxMuted ? " · sfx off" : ""}
-          {settings.useSimulatedInput ? " · sim" : ""}
-          {" · "}
-          {settings.classroomActivity}
-        </span>
-        <div
-          className={`${styles.meter} ${over ? styles.meterOver : ""}`}
-          title="Relative volume (not dB SPL)"
-        >
-          <div className={styles.meterFill} style={{ width: `${level}%` }} />
+      {/* HUD + meter fade together after idle; persist chip / banners stay visible. */}
+      <div
+        className={`${styles.chromeLayer} ${idleHidden ? styles.hudHidden : ""}`}
+        data-chrome-idle-hidden={idleHidden ? "true" : "false"}
+      >
+        <div className={styles.meterDock} aria-label="Relative volume">
+          <div
+            className={`${styles.meter} ${over ? styles.meterOver : ""}`}
+            title="Relative volume (not dB SPL)"
+          >
+            <div className={styles.meterFill} style={{ width: `${level}%` }} />
+          </div>
+          <span>{Math.round(level)}</span>
         </div>
-        <span>{Math.round(level)}</span>
-        <span>
-          {session.mode === "hatch"
-            ? `egg ${session.egg?.stagePercent ?? 0}%`
-            : `${session.discoveredIds.length}/6`}{" "}
-          · {Math.floor(session.effectiveQuietSeconds)}s
-          {session.egg?.present && session.mode !== "hatch"
-            ? ` · egg ${session.egg.stagePercent}%`
-            : ""}
-        </span>
+
+        <ClassroomHud
+          phase={session.phase}
+          mode={sessionActive ? session.mode : preferredMode}
+          className={activeClass.name}
+          quietSeconds={session.effectiveQuietSeconds}
+          discoveryLabel={discoveryLabel}
+          fullscreen={immersive}
+          hideChrome={immersiveHidden}
+          panelOpen={panel !== null}
+          showSimulator={settings.useSimulatedInput}
+          startDisabled={calibrating || hydrationBlocked}
+          startDisabledReason={
+            hydrationBlocked
+              ? "Progress is still loading."
+              : calibrating
+                ? "Finish or cancel microphone calibration before starting."
+                : null
+          }
+          onRevealChrome={() => setChromeForced(true)}
+          onModeChange={(mode) => {
+            if (pendingPrompt) {
+              setBanner(
+                "Continue or discard the unfinished egg before switching modes.",
+              );
+              return;
+            }
+            setPreferredMode(mode);
+          }}
+          onStart={() => {
+            if (hydrationBlocked) {
+              setBanner("Progress is still loading — try again in a moment.");
+              return;
+            }
+            if (calibrating) {
+              setBanner(
+                "Finish or cancel microphone calibration before starting.",
+              );
+              return;
+            }
+            if (pendingPrompt) {
+              void handleStart({ continuePending: true });
+              return;
+            }
+            void handleStart();
+          }}
+          onPause={handlePause}
+          onResume={handleResume}
+          onEnd={() => {
+            void handleEnd();
+          }}
+          onReset={() => {
+            void handleReset();
+          }}
+          onToggleFullscreen={() => {
+            void toggleFullscreen();
+          }}
+          onOpenSettings={() => setPanel("settings")}
+          onOpenClass={() => setPanel("class")}
+          onOpenCodex={() => setPanel("codex")}
+          onOpenHabitat={() => {
+            // Flush in-session quiet time so the panel shows current progress.
+            if (sessionActive) void commitHabitat(sessionRef.current);
+            setPanel("habitat");
+          }}
+          onOpenHelp={() => setPanel("help")}
+          onOpenSimulator={() => setPanel("simulator")}
+        />
       </div>
 
-      <TeacherControls
-        phase={session.phase}
-        mode={sessionActive ? session.mode : preferredMode}
-        fullscreen={hideChrome}
-        sfxMuted={session.sfxMuted}
-        showSimulator={settings.useSimulatedInput}
-        hideChrome={hideChrome}
-        startDisabled={calibrating || hydrationBlocked}
-        startDisabledReason={
-          hydrationBlocked
-            ? "Progress is still loading."
-            : calibrating
-              ? "Finish or cancel microphone calibration before starting."
-              : null
-        }
-        onRevealChrome={() => setChromeForced(true)}
-        onModeChange={(mode) => {
-          if (pendingPrompt) {
-            setBanner(
-              "Continue or discard the unfinished egg before switching modes.",
-            );
-            return;
-          }
-          setPreferredMode(mode);
-        }}
-        onStart={() => {
-          if (hydrationBlocked) {
-            setBanner("Progress is still loading — try again in a moment.");
-            return;
-          }
-          if (calibrating) {
-            setBanner("Finish or cancel microphone calibration before starting.");
-            return;
-          }
-          if (pendingPrompt) {
-            void handleStart({ continuePending: true });
-            return;
-          }
-          void handleStart();
-        }}
-        onPause={handlePause}
-        onResume={handleResume}
-        onEnd={() => {
-          void handleEnd();
-        }}
-        onReset={() => {
-          void handleReset();
-        }}
-        onToggleSfx={() =>
-          setSession((prev) =>
-            reduceSession(prev, {
-              type: "SET_SFX_MUTED",
-              sfxMuted: !prev.sfxMuted,
-            }),
-          )
-        }
-        onToggleFullscreen={() => {
-          void toggleFullscreen();
-        }}
-        onOpenSettings={() => setPanel("settings")}
-        onOpenClass={() => setPanel("class")}
-        onOpenCodex={() => setPanel("codex")}
-        onOpenHabitat={() => {
-          // Flush in-session quiet time so the panel shows current progress.
-          if (sessionActive) void commitHabitat(sessionRef.current);
-          setPanel("habitat");
-        }}
-        onOpenSimulator={() => setPanel("simulator")}
-      />
+      <FloatingPanel
+        title="Help"
+        open={panel === "help"}
+        onClose={() => setPanel(null)}
+      >
+        <div className={styles.helpBody}>
+          <p>
+            <strong>Start</strong> opens the microphone and begins a quiet-time
+            session. Choose <strong>Discovery</strong> (critters appear as the
+            room stays calm) or <strong>Hatch</strong> (one egg, one goal)
+            before starting.
+          </p>
+          <p>
+            <strong>Noise modes</strong> (Settings → feedback) decide how
+            critters react when the room gets loud: Shy hides them, Sleepy rests
+            them, Gentle just slows them down. Nothing is ever lost — they
+            return when it is quiet again.
+          </p>
+          <p>
+            <strong>Reset</strong> clears the current session only. Hatched
+            residents, discoveries and habitat growth are permanent and are
+            kept.
+          </p>
+          <p>
+            <strong>Fullscreen</strong> hides the controls; use the small
+            buttons in the top corner to show them again. While a session runs,
+            controls also fade after a few seconds — move the pointer or press a
+            key to bring them back.
+          </p>
+          <p>Sound effects default is in Settings.</p>
+        </div>
+      </FloatingPanel>
 
       <FloatingPanel
         title="Settings"
@@ -1633,7 +1795,17 @@ export function ClassroomShell() {
         <SettingsPanel
           settings={settings}
           sessionRunning={sessionActive}
-          onChange={persistSettings}
+          onChange={(patch) => {
+            persistSettings(patch);
+            if (typeof patch.defaultSfxMuted === "boolean") {
+              setSession((prev) =>
+                reduceSession(prev, {
+                  type: "SET_SFX_MUTED",
+                  sfxMuted: patch.defaultSfxMuted!,
+                }),
+              );
+            }
+          }}
           onClearCalibration={() => persistSettings({ calibration: null })}
           calibrating={calibrating}
           calibrationMessage={calibrationMessage}
