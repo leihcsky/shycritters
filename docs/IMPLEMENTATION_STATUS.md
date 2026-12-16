@@ -1,7 +1,7 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A（shipping）**
+Current phase: **Phase 4A（shipped）**
 
 ## Summary
 
@@ -33,7 +33,7 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | lint | Pass | |
 | test | Pass | **22 files, 113 tests** |
 | build | Pass | Next.js 15.5.29 static export |
-| GitHub Actions | Pending push | |
+| GitHub Actions | **Pass** | [CI #13](https://github.com/leihcsky/shycritters/actions/runs/49745288034) (`201a0a5`) |
 
 ## Screenshots
 
