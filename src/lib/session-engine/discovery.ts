@@ -65,26 +65,39 @@ function motionFor(
   return defaults[creatureId] ?? "idle";
 }
 
+export type FeedbackVisualFlags = {
+  hidden: boolean;
+  resting: boolean;
+  motionPaused: boolean;
+};
+
+/** Shared Shy / Gentle / Sleepy visual flags (discovery + permanent residents). */
+export function feedbackVisualFlags(
+  mode: FeedbackMode,
+  loud: boolean,
+): FeedbackVisualFlags {
+  if (!loud) {
+    return { hidden: false, resting: false, motionPaused: false };
+  }
+  switch (mode) {
+    case "shy":
+      return { hidden: true, resting: false, motionPaused: false };
+    case "gentle":
+      return { hidden: false, resting: false, motionPaused: true };
+    case "sleepy":
+      return { hidden: false, resting: true, motionPaused: true };
+    default:
+      return { hidden: false, resting: false, motionPaused: false };
+  }
+}
+
 export function applyFeedback(
   creatures: SessionCreatureInstance[],
   mode: FeedbackMode,
   loud: boolean,
 ): SessionCreatureInstance[] {
-  return creatures.map((c) => {
-    if (!loud) {
-      return { ...c, hidden: false, resting: false, motionPaused: false };
-    }
-    switch (mode) {
-      case "shy":
-        return { ...c, hidden: true, resting: false, motionPaused: false };
-      case "gentle":
-        return { ...c, hidden: false, resting: false, motionPaused: true };
-      case "sleepy":
-        return { ...c, hidden: false, resting: true, motionPaused: true };
-      default:
-        return c;
-    }
-  });
+  const flags = feedbackVisualFlags(mode, loud);
+  return creatures.map((c) => ({ ...c, ...flags }));
 }
 
 function spawnCreature(input: {

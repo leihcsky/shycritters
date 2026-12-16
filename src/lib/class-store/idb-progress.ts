@@ -4,8 +4,11 @@
  */
 
 import type { ClassProgress } from "@/lib/types/class";
+import { preferProgressSnapshot } from "./progress-prefer";
 import { migrateClassProgress } from "./progress";
 import { STORAGE_KEYS } from "./storage-keys";
+
+export { preferProgressSnapshot, progressContentScore } from "./progress-prefer";
 
 const DB_NAME = "shycritters.progress.v1";
 const DB_VERSION = 1;
@@ -158,25 +161,11 @@ export async function idbDeleteProgress(
   }
 }
 
-function progressRicher(a: ClassProgress, b: ClassProgress): boolean {
-  if ((a.revision ?? 0) !== (b.revision ?? 0)) {
-    return (a.revision ?? 0) > (b.revision ?? 0);
-  }
-  if (a.hatches.length !== b.hatches.length) {
-    return a.hatches.length > b.hatches.length;
-  }
-  if (Boolean(a.pendingEgg) !== Boolean(b.pendingEgg)) {
-    return Boolean(a.pendingEgg);
-  }
-  const aRes = a.habitats.reduce((n, h) => n + h.residents.length, 0);
-  const bRes = b.habitats.reduce((n, h) => n + h.residents.length, 0);
-  return aRes > bRes;
-}
-
 /**
  * Migrate localStorage progress → IndexedDB.
  * Deletes an LS key only after a successful IDB put in this run.
- * Never overwrites a richer/newer IDB record with older LS data.
+ * Never overwrites a preferred IDB record with weaker LS data (codex/decor/growth
+ * included — not hatch/resident counts alone). Ties keep IndexedDB.
  */
 export async function migrateProgressFromLocalStorage(
   classIds: string[],
@@ -207,6 +196,7 @@ export async function migrateProgressFromLocalStorage(
 
     const idbResult = await idbGetProgressResult(classId);
     if (!idbResult.ok) {
+      // Keep original LS; surface read failure without deleting anything.
       report.failed.push({ classId, error: idbResult.error });
       continue;
     }
@@ -214,8 +204,10 @@ export async function migrateProgressFromLocalStorage(
     let toWrite: ClassProgress;
     if (!idbResult.found) {
       toWrite = lsProgress;
-    } else if (progressRicher(idbResult.progress, lsProgress)) {
-      // Keep IDB; rewrite same snapshot so we can safely clear LS after put ok.
+    } else if (
+      preferProgressSnapshot(idbResult.progress, lsProgress, "a") === "a"
+    ) {
+      // Keep IDB (including same-revision ties); rewrite so LS can clear after put.
       toWrite = idbResult.progress;
       report.skippedNewerIdb.push(classId);
     } else {
@@ -224,6 +216,7 @@ export async function migrateProgressFromLocalStorage(
 
     const put = await idbPutProgress(toWrite);
     if (!put.ok) {
+      // Keep original LS on write/abort failure.
       report.failed.push({
         classId,
         error: put.error ?? "idb put failed during migration",

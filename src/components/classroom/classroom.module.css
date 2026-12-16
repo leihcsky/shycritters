@@ -139,6 +139,22 @@
   border-radius: 0.25rem;
 }
 
+.devReviewBadge {
+  position: absolute;
+  top: calc(1rem + var(--sc-safe-top));
+  right: calc(1.25rem + var(--sc-safe-right));
+  z-index: 6;
+  font-family: var(--font-source-sans), var(--sc-font-ui);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 248, 230, 0.92);
+  background: rgba(90, 40, 20, 0.72);
+  border: 1px solid rgba(255, 220, 180, 0.35);
+  padding: 0.35rem 0.65rem;
+  pointer-events: none;
+}
+
 .egg {
   position: absolute;
   width: clamp(72px, 9vw, 120px);

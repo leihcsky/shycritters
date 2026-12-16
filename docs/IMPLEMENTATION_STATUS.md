@@ -1,30 +1,25 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 3.1（shipped）**
+Current phase: **Phase 4A（shipping）**
 
 ## Summary
 
-Phase 3.1: awaited IndexedDB persistence with per-class write serialization and revision protection; safe LS→IDB migration (delete LS only after successful put); hydration gate before Start/Continue/class mutations; SceneViewport renders permanent residents + unlocked decor; Habitat fully grown state; class CRUD respects storage failures / deleted-class write ignore. fake-indexeddb covers real async paths.
+Phase 4A: prerequisite persistence fixes (content-first LS↔IDB prefer, ephemeral isolated memory, delete on write queue, resident noise feedback) plus forest visual acceptance via `?phase4a=` fixtures. See `docs/PHASE_4A_VISUAL_REVIEW.md`.
 
-## Phase 3.1 checklist
+## Phase 4A checklist
 
 | Item | Status |
 | --- | --- |
-| `persistProgressAsync` awaits IDB; no fake ok:true | Done |
-| Egg save / hatch / discard / class delete await results | Done |
-| Saving / Saved / Save failed UI | Done |
-| Per-class write queue + revision anti-stale | Done |
-| IDB abort / close / open failure handled | Done |
-| Migration deletes LS only after successful put | Done |
-| Missing vs read failure distinguished | Done |
-| Never overwrite richer IDB with older LS | Done |
-| Hydration gate + retry / ephemeral mode | Done |
-| Scene residents + decor (independent of discovery) | Done |
-| Habitat fully grown (no fake next-decor target) | Done |
-| Class CRUD storage failure + deleted-id write ignore | Done |
-| Multi-tab heartbeat warning (best-effort) | Done |
-| fake-indexeddb async regression tests | Done |
+| Migration prefer: content score before revision; ties keep IDB | Done |
+| Migration put/abort failure keeps LS + clear error | Done |
+| Ephemeral isolated progress; no IDB; no durable Saved | Done |
+| deleteClass on per-class write queue; in-flight put cannot resurrect | Done |
+| Class create/rename/switch rollback on meta failure | Done |
+| Multi-tab heartbeat warning surfaced | Done |
+| Permanent residents share Shy/Gentle/Sleepy visuals | Done |
+| Regression tests (prefer, migrate abort, ephemeral, delete race) | Done |
+| Forest visual fixtures + screenshots + review doc | Done |
 
 ## Test commands & results
 
@@ -36,19 +31,18 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | --- | --- | --- |
 | typecheck | Pass | |
 | lint | Pass | |
-| test | Pass | **20 files, 101 tests** (incl. `idb-progress.test.ts` + habitat layout) |
+| test | Pass | **22 files, 113 tests** |
 | build | Pass | Next.js 15.5.29 static export |
-| GitHub Actions | **Pass** | [CI #11](https://github.com/leihcsky/shycritters/actions/runs/49726322949) (`8272e8a`, ~54s) |
+| GitHub Actions | Pending push | |
 
 ## Screenshots
 
-- `docs/screenshots/phase-3.1-habitat-panel.png` — Habitat panel after hydration (decor progress, locked list, residents empty on fresh class).
-- `docs/screenshots/phase-3.1-classroom.png` — Same classroom viewport with Habitat open (scene + panel).
+See `docs/PHASE_4A_VISUAL_REVIEW.md` and `docs/screenshots/phase-4a-*.png`.
 
 ## Unverified on device
 
-Real Safari/Chromebook IndexedDB quota, multi-tab conflict UX, projector density with 8 residents, long migration from large Phase 2.1 LS blobs.
+Projector density, real Chromebook/iPad aspect ratios, OS reduced-motion pairing, multi-tab conflict UX under load.
 
 ## Out of scope
 
-Phase 4 multi-habitat / 32 creatures; Phase 5 demo/share/SEO; login / payments; art redesign.
+Phase 4B+ ocean/starry / 32 creatures; Phase 5 demo/share/SEO; login / payments; art redesign.

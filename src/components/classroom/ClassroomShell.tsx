@@ -24,6 +24,13 @@ import {
   type PersistStatus,
 } from "@/lib/class-store";
 import { buildCodexEntries } from "@/lib/class-store/codex";
+import {
+  buildPhase4AProgress,
+  buildPhase4ASession,
+  parsePhase4AScenario,
+  phase4ALabel,
+  type Phase4AScenario,
+} from "@/lib/class-store/visual-review";
 import { listCreatures } from "@/lib/creature-registry";
 import {
   habitatFullyGrown,
@@ -34,6 +41,7 @@ import {
   createGameplayRuntime,
   createHatchModeEgg,
   createSession,
+  feedbackVisualFlags,
   initialDiscoveryThreshold,
   reduceSession,
   resolveEggSprite,
@@ -140,7 +148,10 @@ export function ClassroomShell() {
   const [pendingPrompt, setPendingPrompt] = useState<PendingEggSave | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [hatchRetry, setHatchRetry] = useState(false);
+  const [phase4A, setPhase4A] = useState<Phase4AScenario | null>(null);
+  const [multiTabWarning, setMultiTabWarning] = useState<string | null>(null);
   const shellRef = useRef<HTMLElement>(null);
+  const visualReviewAppliedRef = useRef(false);
 
   sessionRef.current = session;
   settingsRef.current = settings;
@@ -407,6 +418,7 @@ export function ClassroomShell() {
   );
 
   // Hydrate class list / settings synchronously, then progress from IndexedDB.
+  // ?phase4a=<scenario> enters ephemeral visual review (does not touch durable saves).
   useEffect(() => {
     mountedRef.current = true;
     store.loadFromLocalStorage();
@@ -414,11 +426,42 @@ export function ClassroomShell() {
     setSettings(loaded);
     settingsRef.current = loaded;
     setClassListTick((n) => n + 1);
+    setMultiTabWarning(store.multiTabWarning);
+
+    const params =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const scenario = parsePhase4AScenario(params?.get("phase4a"));
+    if (scenario && !visualReviewAppliedRef.current) {
+      visualReviewAppliedRef.current = true;
+      const progress = buildPhase4AProgress(scenario, "default");
+      store.enterEphemeralMode({
+        seedProgress: new Map([["default", progress]]),
+      });
+      const overlay = buildPhase4ASession(scenario, "default");
+      setSession(overlay.session);
+      sessionRef.current = overlay.session;
+      if (overlay.forceLoud) {
+        persistSettings({ feedbackMode: "shy" });
+      }
+      setPhase4A(scenario);
+      setHydrationStatus("ephemeral");
+      setClassListTick((n) => n + 1);
+      bumpProgress();
+      setBanner(
+        `DEV Phase 4A visual review: ${phase4ALabel(scenario)} — not saved.`,
+      );
+      return () => {
+        mountedRef.current = false;
+      };
+    }
+
     void runHydration();
     return () => {
       mountedRef.current = false;
     };
-  }, [store, runHydration]);
+  }, [store, runHydration, bumpProgress, persistSettings]);
 
   useEffect(() => {
     setPersistStatus(store.getPersistStatus());
@@ -656,10 +699,13 @@ export function ClassroomShell() {
 
   // Permanent habitat (residents + unlocked decor) for the active class.
   // classListTick / progressTick are bumped after hydrate, saves and class
-  // switches so this re-reads the store.
+  // switches so this re-reads the store. Noise feedback is visual-only.
   const sceneHabitat = useMemo(() => {
     const habitat = store.getHabitat(activeClass.id, "forest");
     const roster = listCreatures("forest");
+    const loud =
+      session.phase === "running" && session.runningSubstate === "loud";
+    const flags = feedbackVisualFlags(settings.feedbackMode, loud);
     const residents = layoutResidents({
       residents: habitat.residents,
       roster,
@@ -678,6 +724,7 @@ export function ClassroomShell() {
         y: placed.y,
         facing: placed.facing,
         motion: placed.motion,
+        ...flags,
       };
     });
     const decor = layoutUnlockedDecor(habitat.unlockedDecorIds).flatMap((placed) => {
@@ -701,7 +748,16 @@ export function ClassroomShell() {
     };
     // classListTick / progressTick force a re-read of store progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, activeClass.id, classListTick, progressTick, rotationMinute]);
+  }, [
+    store,
+    activeClass.id,
+    classListTick,
+    progressTick,
+    rotationMinute,
+    session.phase,
+    session.runningSubstate,
+    settings.feedbackMode,
+  ]);
 
   async function handleStart(opts?: { continuePending?: boolean }) {
     if (hydrationBlocked) {
@@ -1251,6 +1307,18 @@ export function ClassroomShell() {
         <div className={styles.brand}>
           <span className={styles.brandMark}>Classroom tool</span>
           Shy Critters
+        </div>
+      ) : null}
+
+      {phase4A ? (
+        <div className={styles.devReviewBadge} role="status">
+          DEV Phase 4A · {phase4A} · not saved
+        </div>
+      ) : null}
+
+      {multiTabWarning ? (
+        <div className={styles.banner} role="status">
+          {multiTabWarning}
         </div>
       ) : null}
 

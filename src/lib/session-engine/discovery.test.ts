@@ -4,6 +4,7 @@ import { listCreatures } from "@/lib/creature-registry";
 import { createSession } from "./state-machine";
 import {
   applyFeedback,
+  feedbackVisualFlags,
   createGameplayRuntime,
   tickGameplay,
 } from "./discovery";
@@ -157,6 +158,21 @@ describe("discovery gameplay", () => {
     expect(gentle[0]?.hidden).toBe(false);
     const sleepy = applyFeedback(base.session.creatures, "sleepy", true);
     expect(sleepy[0]?.resting).toBe(true);
+  });
+
+  it("exposes shared feedback flags for permanent residents", () => {
+    expect(feedbackVisualFlags("shy", true)).toEqual({
+      hidden: true,
+      resting: false,
+      motionPaused: false,
+    });
+    expect(feedbackVisualFlags("gentle", true).motionPaused).toBe(true);
+    expect(feedbackVisualFlags("sleepy", true).resting).toBe(true);
+    expect(feedbackVisualFlags("shy", false)).toEqual({
+      hidden: false,
+      resting: false,
+      motionPaused: false,
+    });
   });
 
   it("recovers original creatures without re-awarding", () => {

@@ -240,11 +240,13 @@ export function syncResidentsFromHatches(progress: ClassProgress): ClassProgress
   }
 
   if (!changed) return progress;
-  return bumpRevision({
+  // Schema backfill only — do not bump revision or old localStorage can look
+  // "newer" than IndexedDB during migration comparison.
+  return {
     ...progress,
     version: CLASS_PROGRESS_VERSION,
     habitats,
-  });
+  };
 }
 
 /**

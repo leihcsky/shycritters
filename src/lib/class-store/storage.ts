@@ -84,6 +84,11 @@ export class ClassStore {
   private writeChains = new Map<string, Promise<unknown>>();
   private persistStatus: PersistStatus = "idle";
   private persistListeners = new Set<(s: PersistStatus) => void>();
+  /**
+   * Ephemeral-only progress map. When set, get/setProgress use this and never
+   * touch IndexedDB / durable localStorage progress keys.
+   */
+  private ephemeralProgress: Map<string, ClassProgress> | null = null;
 
   lastProgressError: string | null = null;
   /** Set when another tab appears to be active (best-effort). */
@@ -241,9 +246,11 @@ export class ClassStore {
       }
 
       if (report.failed.length > 0) {
-        this.hydrationError = report.failed
+        // Keep original LS; surface a clear migration error while remaining
+        // ready when IndexedDB progress could still be loaded.
+        this.hydrationError = `Migration failed (original local data kept): ${report.failed
           .map((f) => `${f.classId}: ${f.error}`)
-          .join("; ");
+          .join("; ")}`;
       }
 
       this.hydrationStatus = "ready";
@@ -260,9 +267,60 @@ export class ClassStore {
     }
   }
 
-  /** Enter temporary non-durable mode after hydrate failure (user choice). */
-  enterEphemeralMode(): void {
+  /**
+   * Enter temporary non-durable mode (hydrate failure or Phase 4A visual review).
+   * Uses an isolated in-memory progress map — never writes IndexedDB and never
+   * reports permanent Saved for progress mutations.
+   */
+  enterEphemeralMode(options?: {
+    /** Replace working progress (defaults to empty per known class). */
+    seedProgress?: Map<string, ClassProgress> | "empty" | "clone";
+  }): void {
+    const mode = options?.seedProgress ?? "empty";
+    const next = new Map<string, ClassProgress>();
+    if (mode === "clone") {
+      for (const profile of this.classes) {
+        next.set(
+          profile.id,
+          migrateClassProgress(
+            profile.id,
+            JSON.parse(JSON.stringify(this.getProgress(profile.id))),
+          ),
+        );
+      }
+    } else if (mode === "empty") {
+      for (const profile of this.classes) {
+        next.set(profile.id, emptyProgress(profile.id));
+      }
+    } else {
+      for (const [id, progress] of mode) {
+        next.set(id, migrateClassProgress(id, progress));
+      }
+      for (const profile of this.classes) {
+        if (!next.has(profile.id)) {
+          next.set(profile.id, emptyProgress(profile.id));
+        }
+      }
+    }
+    this.ephemeralProgress = next;
     this.hydrationStatus = "ephemeral";
+    this.lastProgressError = null;
+    this.setPersistStatus("idle");
+  }
+
+  isEphemeral(): boolean {
+    return this.hydrationStatus === "ephemeral";
+  }
+
+  /** Seed / replace a single class progress while in ephemeral mode only. */
+  setEphemeralProgress(classId: string, progress: ClassProgress): void {
+    if (!this.ephemeralProgress) {
+      this.ephemeralProgress = new Map();
+    }
+    this.ephemeralProgress.set(
+      classId,
+      migrateClassProgress(classId, progress),
+    );
   }
 
   persistMeta(): { ok: boolean; error?: string } {
@@ -282,27 +340,54 @@ export class ClassStore {
     }
   }
 
+  private progressMap(): Map<string, ClassProgress> {
+    return this.ephemeralProgress ?? this.progress;
+  }
+
   private setProgress(classId: string, progress: ClassProgress): void {
-    this.progress.set(classId, bumpRevision(progress));
+    this.progressMap().set(classId, bumpRevision(progress));
   }
 
   private replaceProgress(classId: string, progress: ClassProgress): void {
     // Caller already bumped revision via apply* helpers when needed.
     if (progress.revision == null) {
-      this.progress.set(classId, bumpRevision(progress));
+      this.progressMap().set(classId, bumpRevision(progress));
     } else {
-      this.progress.set(classId, progress);
+      this.progressMap().set(classId, progress);
     }
+  }
+
+  /** Enqueue work on the per-class write chain (persist + delete). */
+  private enqueueClassWrite<T>(
+    classId: string,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const prev = this.writeChains.get(classId) ?? Promise.resolve();
+    const chained = prev.then(run, run);
+    this.writeChains.set(
+      classId,
+      chained.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return chained;
   }
 
   /**
    * Serialized, awaited progress persist. Never returns ok until the write
-   * settles. Skips deleted classes. Re-writes if memory revision advanced.
+   * settles. Skips deleted classes and ephemeral mode. Re-writes if memory
+   * revision advanced.
    */
   async persistProgressAsync(
     classId: string,
   ): Promise<{ ok: boolean; error?: string }> {
     if (this.deletedClassIds.has(classId)) {
+      return { ok: true };
+    }
+    if (this.hydrationStatus === "ephemeral" || this.ephemeralProgress) {
+      // Memory-only — never claim durable Saved / never touch IDB.
+      this.setPersistStatus("idle");
       return { ok: true };
     }
 
@@ -311,7 +396,7 @@ export class ClassStore {
       // Loop until the snapshot we wrote matches current revision.
       for (let attempt = 0; attempt < 8; attempt++) {
         if (this.deletedClassIds.has(classId)) {
-          this.setPersistStatus("saved");
+          this.setPersistStatus("idle");
           return { ok: true };
         }
         const snapshot = this.getProgress(classId);
@@ -324,13 +409,22 @@ export class ClassStore {
           result = await idbPutProgress(snapshot);
         }
 
+        if (this.deletedClassIds.has(classId)) {
+          // Delete won the race after put started — remove resurrected row.
+          if (!this.syncProgressOnly) {
+            await idbDeleteProgress(classId);
+          }
+          this.setPersistStatus("idle");
+          return { ok: true };
+        }
+
         if (!result.ok) {
           this.lastProgressError = result.error ?? "save failed";
           this.setPersistStatus("error");
           return result;
         }
 
-        const current = this.progress.get(classId);
+        const current = this.progressMap().get(classId);
         if ((current?.revision ?? 0) === revision) {
           this.lastProgressError = null;
           this.setPersistStatus("saved");
@@ -343,16 +437,7 @@ export class ClassStore {
       return { ok: false, error: this.lastProgressError };
     };
 
-    const prev = this.writeChains.get(classId) ?? Promise.resolve();
-    const chained = prev.then(run, run);
-    this.writeChains.set(
-      classId,
-      chained.then(
-        () => undefined,
-        () => undefined,
-      ),
-    );
-    return chained;
+    return this.enqueueClassWrite(classId, run);
   }
 
   private persistProgressSync(
@@ -377,11 +462,14 @@ export class ClassStore {
   }
 
   /**
-   * @deprecated Prefer persistProgressAsync. Sync path only valid in tests /
-   * ephemeral mode — production callers must await.
+   * @deprecated Prefer persistProgressAsync. Sync path only valid in tests —
+   * production callers must await. Ephemeral mode never writes durable storage.
    */
   persistProgress(classId: string): { ok: boolean; error?: string } {
-    if (this.syncProgressOnly || this.hydrationStatus === "ephemeral") {
+    if (this.hydrationStatus === "ephemeral" || this.ephemeralProgress) {
+      return { ok: true };
+    }
+    if (this.syncProgressOnly) {
       return this.persistProgressSync(classId, this.getProgress(classId));
     }
     // Fire-and-forget is intentionally NOT used — return not-ok to force await.
@@ -436,17 +524,31 @@ export class ClassStore {
       createdAt: now,
       updatedAt: now,
     };
+    const previousClasses = [...this.classes];
+    const previousActive = this.activeClassId;
     this.deletedClassIds.delete(profile.id);
     this.classes.push(profile);
-    this.progress.set(profile.id, emptyProgress(profile.id));
+    this.progressMap().set(profile.id, emptyProgress(profile.id));
+    if (this.ephemeralProgress) {
+      // Temporary mode: class list stays in memory only for this tab.
+      return profile;
+    }
     const meta = this.persistMeta();
     if (!meta.ok) {
-      this.classes = this.classes.filter((c) => c.id !== profile.id);
-      this.progress.delete(profile.id);
+      this.classes = previousClasses;
+      this.activeClassId = previousActive;
+      this.progressMap().delete(profile.id);
       return { error: meta.error ?? "Could not save class list." };
     }
     const progress = await this.persistProgressAsync(profile.id);
     if (!progress.ok) {
+      this.classes = previousClasses;
+      this.activeClassId = previousActive;
+      this.progressMap().delete(profile.id);
+      this.persistMeta();
+      if (!this.syncProgressOnly) {
+        await idbDeleteProgress(profile.id);
+      }
       return { error: progress.error ?? "Could not save class progress." };
     }
     return profile;
@@ -456,11 +558,16 @@ export class ClassStore {
     const profile = this.classes.find((c) => c.id === id);
     if (!profile) return { ok: false, error: "Class not found." };
     const previous = profile.name;
+    const previousUpdated = profile.updatedAt;
     profile.name = name.trim() || profile.name;
     profile.updatedAt = new Date().toISOString();
+    if (this.ephemeralProgress) {
+      return { ok: true };
+    }
     const meta = this.persistMeta();
     if (!meta.ok) {
       profile.name = previous;
+      profile.updatedAt = previousUpdated;
       return { ok: false, error: meta.error };
     }
     return { ok: true };
@@ -473,9 +580,17 @@ export class ClassStore {
     if (!this.classes.some((c) => c.id === id)) {
       return { ok: false, error: "Class not found." };
     }
+    const previous = this.activeClassId;
     this.activeClassId = id;
+    if (this.ephemeralProgress) {
+      this.detectMultiTab();
+      return { ok: true };
+    }
     const meta = this.persistMeta();
-    if (!meta.ok) return { ok: false, error: meta.error };
+    if (!meta.ok) {
+      this.activeClassId = previous;
+      return { ok: false, error: meta.error };
+    }
     this.detectMultiTab();
     return { ok: true };
   }
@@ -484,19 +599,35 @@ export class ClassStore {
     if (id === DEFAULT_CLASS_ID) {
       return { ok: false, error: "Cannot delete the default class." };
     }
-    if (!this.classes.some((c) => c.id === id)) {
+    const profile = this.classes.find((c) => c.id === id);
+    if (!profile) {
       return { ok: false, error: "Class not found." };
     }
+    const previousClasses = [...this.classes];
+    const previousActive = this.activeClassId;
+    const previousProgress = this.progressMap().get(id);
+
+    // Mark deleted before enqueue so in-flight persists become no-ops / cleanup.
     this.deletedClassIds.add(id);
     this.classes = this.classes.filter((c) => c.id !== id);
-    this.progress.delete(id);
+    this.progressMap().delete(id);
     if (this.activeClassId === id) {
       this.activeClassId = DEFAULT_CLASS_ID;
     }
+
+    if (this.ephemeralProgress) {
+      return { ok: true };
+    }
+
     const meta = this.persistMeta();
     if (!meta.ok) {
+      this.deletedClassIds.delete(id);
+      this.classes = previousClasses;
+      this.activeClassId = previousActive;
+      if (previousProgress) this.progressMap().set(id, previousProgress);
       return { ok: false, error: meta.error };
     }
+
     if (this.storage) {
       try {
         this.storage.removeItem(STORAGE_KEYS.progressPrefix + id);
@@ -504,29 +635,37 @@ export class ClassStore {
         /* ignore */
       }
     }
-    if (!this.syncProgressOnly) {
+
+    // Delete runs on the same per-class write queue as persists.
+    return this.enqueueClassWrite(id, async () => {
+      if (this.syncProgressOnly) {
+        if (this.storage) {
+          try {
+            this.storage.removeItem(STORAGE_KEYS.progressPrefix + id);
+          } catch (err) {
+            return {
+              ok: false as const,
+              error: err instanceof Error ? err.message : "delete failed",
+            };
+          }
+        }
+        return { ok: true as const };
+      }
       const del = await idbDeleteProgress(id);
       if (!del.ok) {
         return {
-          ok: false,
-          error: del.error ?? "Class removed locally but IndexedDB delete failed.",
+          ok: false as const,
+          error:
+            del.error ??
+            "Class removed locally but IndexedDB delete failed. Retry delete.",
         };
       }
-    } else if (this.storage) {
-      try {
-        this.storage.removeItem(STORAGE_KEYS.progressPrefix + id);
-      } catch (err) {
-        return {
-          ok: false,
-          error: err instanceof Error ? err.message : "delete failed",
-        };
-      }
-    }
-    return { ok: true };
+      return { ok: true as const };
+    });
   }
 
   getProgress(classId: string): ClassProgress {
-    const existing = this.progress.get(classId);
+    const existing = this.progressMap().get(classId);
     if (!existing) return emptyProgress(classId);
     return migrateClassProgress(classId, existing);
   }

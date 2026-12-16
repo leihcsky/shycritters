@@ -16,6 +16,10 @@ export interface ViewportResident {
   y: number;
   facing: 1 | -1;
   motion: SessionCreatureInstance["motion"];
+  /** Noise feedback — visual only; never removes the resident */
+  hidden?: boolean;
+  resting?: boolean;
+  motionPaused?: boolean;
   placeholder?: boolean;
 }
 
@@ -120,7 +124,9 @@ export function SceneViewport({
           styles.creature,
           styles.resident,
           motionClass(resident.motion),
-          reducedMotion ? styles.creaturePaused : "",
+          resident.hidden ? styles.creatureHidden : "",
+          resident.motionPaused || reducedMotion ? styles.creaturePaused : "",
+          resident.resting ? styles.creatureResting : "",
         ]
           .filter(Boolean)
           .join(" ");
