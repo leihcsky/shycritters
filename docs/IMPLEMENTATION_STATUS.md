@@ -1,7 +1,7 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A.1（shipping）**
+Current phase: **Phase 4A.1（shipped）**
 
 ## Summary
 
@@ -33,7 +33,7 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | lint | Pass | |
 | test | Pass | **23 files, 118 tests** (+ behavior engine) |
 | build | Pass | Next.js 15.5.29 + lucide-react |
-| GitHub Actions | Pending push | |
+| GitHub Actions | **Pass** | [CI #15](https://github.com/leihcsky/shycritters/actions/runs/49761525122) (`7c5d8e4`) |
 
 ## Screenshots
 
