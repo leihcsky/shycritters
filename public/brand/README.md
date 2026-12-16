@@ -1,13 +1,14 @@
-# Brand assets (placeholder slots)
+# Brand assets — Scheme B
 
-Formal Shy Critters logo is confirmed separately by the product owner.
-
-Reserved paths (do not invent final brand marks here):
+Confirmed mark: a shy critter peeking from behind a soft sage leaf (round eyes + cream cheeks).
 
 | Path | Purpose |
 | --- | --- |
-| `logo.svg` | Primary mark for HUD (wordmark + icon) |
-| `logo-mark.svg` | Icon-only mark |
-| `favicon.svg` | Favicon / PWA icon source |
+| `logo-mark.svg` | Icon-only mark (HUD, small surfaces) |
+| `logo.svg` | Mark + ShyCritters wordmark |
+| `favicon.svg` | Browser tab / PWA source |
+| `favicon.ico` | Legacy favicon |
+| `apple-touch-icon.png` | 180×180 Apple touch icon |
+| `preview-mark.png` / `preview-lockup.png` | Review previews for product |
 
-Until final art lands, the HUD uses a lightweight text wordmark with optional CSS mark.
+Colors: sage `#7A9E72` / `#9BBF8E`, cream `#F5EDE0`, forest `#2F4A3A`.

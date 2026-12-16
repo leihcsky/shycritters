@@ -60,4 +60,38 @@ describe("CreatureBehaviorEngine", () => {
     expect(fox.baseScale).toBeGreaterThan(sprite.baseScale);
     expect(sprite.baseScale).toBeCloseTo(0.55, 2);
   });
+
+  it("spreads destinations across slots instead of clustering at slot 0", () => {
+    const fox = listCreatures("forest").find((c) => c.id === "leaf-fox")!;
+    const engine = new CreatureBehaviorEngine();
+    engine.setSeed("spread");
+    engine.configure({ maxVisible: 12 });
+    engine.sync(
+      Array.from({ length: 8 }, (_, i) => ({
+        id: `f${i}`,
+        creatureId: fox.id,
+        def: fox,
+        layer: "resident" as const,
+      })),
+    );
+    for (let i = 0; i < 200; i++) engine.tick(0.05);
+    const xs = engine.snapshot().map((a) => a.x);
+    const span = Math.max(...xs) - Math.min(...xs);
+    expect(span).toBeGreaterThan(0.12);
+  });
+
+  it("marks flyers as air for shadow rules", () => {
+    const bird = listCreatures("forest").find((c) => c.id === "sky-chirper")!;
+    const engine = new CreatureBehaviorEngine();
+    engine.sync([
+      {
+        id: "b1",
+        creatureId: bird.id,
+        def: bird,
+        layer: "resident",
+      },
+    ]);
+    const snap = engine.snapshot()[0]!;
+    expect(snap.air).toBe(true);
+  });
 });

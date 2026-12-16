@@ -15,19 +15,26 @@ const ui = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "Shy Critters – Free Interactive Classroom Noise Meter",
+  title: "ShyCritters – Free Interactive Classroom Noise Meter",
   description:
     "Make quiet time magical. A free game-like classroom noise meter for teachers — students need no devices or accounts.",
   metadataBase: new URL("https://shycritters.com"),
   alternates: {
     canonical: "/",
   },
+  icons: {
+    icon: [
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon.ico", sizes: "any" },
+    ],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
+  },
   openGraph: {
-    title: "Shy Critters – Free Interactive Classroom Noise Meter",
+    title: "ShyCritters – Free Interactive Classroom Noise Meter",
     description:
       "Make quiet time magical with shy forest critters that appear when the classroom finds its voice.",
     url: "https://shycritters.com",
-    siteName: "Shy Critters",
+    siteName: "ShyCritters",
     type: "website",
   },
 };

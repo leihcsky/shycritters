@@ -101,9 +101,10 @@ export function LivingCreatures({
   return (
     <div
       ref={rootRef}
-      className={styles.livingLayer}
+      className={`${styles.livingLayer} ${paused ? styles.livingPaused : ""}`}
       aria-hidden={false}
       data-living-creatures="true"
+      data-paused={paused ? "true" : "false"}
     />
   );
 }
@@ -122,7 +123,9 @@ function applyDom(
     if (!node) {
       node = document.createElement("div");
       node.dataset.actorId = actor.id;
-      node.setAttribute("title", `${actor.name} (${actor.layer})`);
+      const shadow = document.createElement("span");
+      shadow.className = styles.creatureShadow;
+      shadow.setAttribute("aria-hidden", "true");
       const badge = document.createElement("span");
       badge.className = styles.placeholderBadge;
       badge.hidden = true;
@@ -134,6 +137,7 @@ function applyDom(
       img.alt = actor.name;
       img.draggable = false;
       flip.appendChild(img);
+      node.appendChild(shadow);
       node.appendChild(badge);
       node.appendChild(flip);
       root.appendChild(node);
@@ -156,6 +160,17 @@ function applyDom(
     node.style.zIndex = String(actor.zIndex);
     node.style.width = width;
     node.style.setProperty("--anchor-y", String(actor.groundAnchorY));
+
+    // Contact shadow: softer when hopping, scaled with body size.
+    const shadowScale = Math.max(0.35, 1 - actor.hopLift * 0.55);
+    const shadowOpacity = Math.max(0.22, 0.68 - actor.hopLift * 0.4);
+    node.style.setProperty("--shadow-scale", shadowScale.toFixed(3));
+    node.style.setProperty("--shadow-opacity", shadowOpacity.toFixed(3));
+    node.style.setProperty(
+      "--shadow-width",
+      (0.85 + actor.scale * 0.2).toFixed(3),
+    );
+    node.dataset.air = actor.air ? "true" : "false";
 
     const classes = [
       styles.creature,

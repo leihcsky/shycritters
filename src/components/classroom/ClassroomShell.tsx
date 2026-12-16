@@ -142,7 +142,6 @@ export function ClassroomShell() {
   const [panel, setPanel] = useState<PanelId>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [cssImmersive, setCssImmersive] = useState(false);
-  const [chromeForced, setChromeForced] = useState(false);
   const [chromeIdleHidden, setChromeIdleHidden] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState(false);
@@ -540,7 +539,6 @@ export function ClassroomShell() {
       setFullscreen(Boolean(document.fullscreenElement));
       if (!document.fullscreenElement) {
         setCssImmersive(false);
-        setChromeForced(false);
       }
     };
     document.addEventListener("fullscreenchange", onFs);
@@ -1248,7 +1246,6 @@ export function ClassroomShell() {
         await document.exitFullscreen().catch(() => undefined);
       }
       setCssImmersive(false);
-      setChromeForced(false);
       return;
     }
     if (node.requestFullscreen) {
@@ -1311,7 +1308,6 @@ export function ClassroomShell() {
   }
 
   const immersive = fullscreen || cssImmersive;
-  const immersiveHidden = immersive && !chromeForced;
   const over = level > settings.thresholds.partner;
   const sessionActive =
     session.phase === "running" ||
@@ -1692,7 +1688,7 @@ export function ClassroomShell() {
           quietSeconds={session.effectiveQuietSeconds}
           discoveryLabel={discoveryLabel}
           fullscreen={immersive}
-          hideChrome={immersiveHidden}
+          tooltipsEnabled={!idleHidden}
           panelOpen={panel !== null}
           showSimulator={settings.useSimulatedInput}
           startDisabled={calibrating || hydrationBlocked}
@@ -1703,7 +1699,6 @@ export function ClassroomShell() {
                 ? "Finish or cancel microphone calibration before starting."
                 : null
           }
-          onRevealChrome={() => setChromeForced(true)}
           onModeChange={(mode) => {
             if (pendingPrompt) {
               setBanner(
@@ -1778,10 +1773,11 @@ export function ClassroomShell() {
             kept.
           </p>
           <p>
-            <strong>Fullscreen</strong> hides the controls; use the small
-            buttons in the top corner to show them again. While a session runs,
-            controls also fade after a few seconds — move the pointer or press a
-            key to bring them back.
+            <strong>Fullscreen</strong> expands the classroom view. While a
+            session is running, all ordinary controls fade after a few seconds of
+            no mouse, touch, or keyboard activity — move or press a key to bring
+            them back. Pause, open panels, hatch prompts, and save/mic errors keep
+            the controls visible.
           </p>
           <p>Sound effects default is in Settings.</p>
         </div>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" role="img" aria-label="ShyCritters">
+  <defs>
+    <linearGradient id="leafGrad" x1="10" y1="4" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A8C99A"/>
+      <stop offset="1" stop-color="#5C8A58"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4 4)">
+    <path
+      fill="url(#leafGrad)"
+      d="M36 4c16 7 26 24 23 42-11 3-24-3-33-15C16 18 20 7 36 4z"
+    />
+    <path
+      fill="none"
+      stroke="#2F4A3A"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      opacity="0.3"
+      d="M38 11c7 9 11 19 10 30"
+    />
+    <ellipse cx="26" cy="40" rx="15" ry="13.5" fill="#F7F0E4"/>
+    <ellipse cx="17.5" cy="43.5" rx="2.8" ry="1.9" fill="#E4A992" opacity="0.85"/>
+    <ellipse cx="34.5" cy="43.5" rx="2.8" ry="1.9" fill="#E4A992" opacity="0.65"/>
+    <circle cx="20.5" cy="38" r="3.1" fill="#2F4A3A"/>
+    <circle cx="31.5" cy="38" r="3.1" fill="#2F4A3A"/>
+    <circle cx="21.4" cy="37.1" r="0.85" fill="#F7F0E4"/>
+    <circle cx="32.4" cy="37.1" r="0.85" fill="#F7F0E4"/>
+    <path
+      fill="#7FAF74"
+      d="M42 20c7 9 9 18 6.5 27-8-1-16-8-20-16 5-5.5 9-9 13.5-11z"
+      opacity="0.95"
+    />
+  </g>
+  <text
+    x="78"
+    y="46"
+    fill="#2F4A3A"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="34"
+    font-weight="600"
+    letter-spacing="0.5"
+  >ShyCritters</text>
+</svg>

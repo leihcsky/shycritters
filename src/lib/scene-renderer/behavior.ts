@@ -53,6 +53,10 @@ export interface ActorRenderState {
   groundAnchorY: number;
   spriteUrl?: string;
   placeholder?: boolean;
+  /** Ground contact shadow (flyers omit). */
+  air: boolean;
+  /** 0–1 hop lift for shadow squash. */
+  hopLift: number;
 }
 
 interface InternalActor {
@@ -70,6 +74,10 @@ interface InternalActor {
   behavior: BehaviorKind;
   behaviorUntil: number;
   hopPhase: number;
+  /** Resume locomotion kind after a turn completes. */
+  resumeBehavior: BehaviorKind | null;
+  /** Stable slot for zone distribution. */
+  slotIndex: number;
   layer: "resident" | "discovery";
   spriteUrl?: string;
   placeholder?: boolean;
@@ -84,6 +92,8 @@ export interface BehaviorEngineOptions {
 }
 
 const POND_AVOID = { x: 0.38, y: 0.58, w: 0.24, h: 0.16 };
+const SOFT_SEP_DIST = 0.078;
+const SOFT_SEP_STRENGTH = 0.07;
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
@@ -110,8 +120,12 @@ function zoneRect(zone: ActivityZone) {
   return zoneFor(zone);
 }
 
+function isAirZone(zone: ActivityZone): boolean {
+  return zone === "mid-air" || zone === "high-air" || zone === "low-air";
+}
+
 function avoidPond(x: number, y: number, zone: ActivityZone): { x: number; y: number } {
-  if (zone === "mid-air" || zone === "high-air" || zone === "low-air") {
+  if (isAirZone(zone)) {
     return { x, y };
   }
   const inPond =
@@ -120,7 +134,7 @@ function avoidPond(x: number, y: number, zone: ActivityZone): { x: number; y: nu
     y >= POND_AVOID.y &&
     y <= POND_AVOID.y + POND_AVOID.h;
   if (!inPond) return { x, y };
-  // Push toward nearest horizontal shore.
+  // Push toward nearest horizontal shore — keep Y stable to avoid teleports.
   const mid = POND_AVOID.x + POND_AVOID.w / 2;
   return {
     x: x < mid ? POND_AVOID.x - 0.02 : POND_AVOID.x + POND_AVOID.w + 0.02,
@@ -128,29 +142,45 @@ function avoidPond(x: number, y: number, zone: ActivityZone): { x: number; y: nu
   };
 }
 
-function pickPointInZone(
+function pathCrossesPond(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  zone: ActivityZone,
+): boolean {
+  if (isAirZone(zone)) return false;
+  // Sample a few points along the segment.
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    const x = lerp(x0, x1, t);
+    const y = lerp(y0, y1, t);
+    if (
+      x >= POND_AVOID.x &&
+      x <= POND_AVOID.x + POND_AVOID.w &&
+      y >= POND_AVOID.y &&
+      y <= POND_AVOID.y + POND_AVOID.h
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function pickPointInZone(
   zone: ActivityZone,
   seed: string,
   salt: string,
   slotIndex = 0,
 ): { x: number; y: number } {
   const rect = zoneRect(zone);
-  const cols = 5;
-  const rows = 3;
-  const col = slotIndex % cols;
-  const row = Math.floor(slotIndex / cols) % rows;
-  const jitterX = (hash01(`${seed}:${salt}:x`) - 0.5) * 0.06;
-  const jitterY = (hash01(`${seed}:${salt}:y`) - 0.5) * 0.05;
-  let x =
-    rect.x +
-    0.08 +
-    ((col + 0.5) / cols) * (rect.width - 0.16) +
-    jitterX;
-  let y =
-    rect.y +
-    0.12 +
-    ((row + 0.5) / rows) * (rect.height - 0.24) +
-    jitterY;
+  // Golden-ratio scattering keeps destinations spread even with many actors.
+  const gx = (slotIndex * 0.6180339887 + hash01(`${seed}:${salt}:gx`)) % 1;
+  const gy = (slotIndex * 0.3819660113 + hash01(`${seed}:${salt}:gy`)) % 1;
+  const jitterX = (hash01(`${seed}:${salt}:x`) - 0.5) * 0.04;
+  const jitterY = (hash01(`${seed}:${salt}:y`) - 0.5) * 0.035;
+  let x = rect.x + 0.06 + gx * (rect.width - 0.12) + jitterX;
+  let y = rect.y + 0.1 + gy * (rect.height - 0.2) + jitterY;
   ({ x, y } = avoidPond(x, y, zone));
   return {
     x: clamp(x, rect.x + 0.04, rect.x + rect.width - 0.04),
@@ -190,10 +220,32 @@ function bodyMotionFor(
   }
 }
 
+function locomotionFor(movement: MovementType): BehaviorKind {
+  if (movement === "fly") return "fly";
+  if (movement === "hop" || movement === "short-hop") return "hop";
+  return "walk";
+}
+
+function minDistToOthers(
+  x: number,
+  y: number,
+  selfId: string,
+  others: InternalActor[],
+): number {
+  let min = Infinity;
+  for (const o of others) {
+    if (o.id === selfId) continue;
+    const d = Math.hypot(o.x - x, (o.y - y) * 1.15);
+    if (d < min) min = d;
+  }
+  return min;
+}
+
 function pickNextBehavior(
   actor: InternalActor,
   now: number,
   seed: string,
+  peers: InternalActor[],
 ): void {
   const [idleMin, idleMax] = actor.def.idleDurationRange;
   const roll = hash01(`${seed}:${actor.id}:${Math.floor(now)}`);
@@ -201,39 +253,70 @@ function pickNextBehavior(
 
   if (roll < 0.22) {
     actor.behavior = "observe";
+    actor.resumeBehavior = null;
     actor.behaviorUntil = now + randRange(seed, `${actor.id}:obs`, idleMin, idleMax);
     return;
   }
   if (roll < 0.32) {
     actor.behavior = "idle";
+    actor.resumeBehavior = null;
     actor.behaviorUntil = now + randRange(seed, `${actor.id}:idle`, idleMin * 0.6, idleMax * 0.8);
     return;
   }
   if (roll < 0.4) {
     actor.behavior = "turn";
     actor.facing = actor.facing === 1 ? -1 : 1;
+    actor.resumeBehavior = null;
     actor.behaviorUntil = now + 0.35;
     return;
   }
 
-  const dest = pickPointInZone(
+  // Prefer destinations that stay distributed and don't cross the pond abruptly.
+  let dest = pickPointInZone(
     actor.def.activityZone,
     seed,
     `${actor.id}:dest:${Math.floor(now * 10)}`,
+    actor.slotIndex,
   );
+  let bestScore = minDistToOthers(dest.x, dest.y, actor.id, peers);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const candidate = pickPointInZone(
+      actor.def.activityZone,
+      seed,
+      `${actor.id}:dest:${Math.floor(now * 10)}:${attempt}`,
+      actor.slotIndex + attempt * 2,
+    );
+    if (pathCrossesPond(actor.x, actor.y, candidate.x, candidate.y, actor.def.activityZone)) {
+      continue;
+    }
+    const score = minDistToOthers(candidate.x, candidate.y, actor.id, peers);
+    if (score > bestScore) {
+      bestScore = score;
+      dest = candidate;
+    }
+    if (score >= SOFT_SEP_DIST * 1.4) break;
+  }
+  // Same-side pond preference if still crossing.
+  if (pathCrossesPond(actor.x, actor.y, dest.x, dest.y, actor.def.activityZone)) {
+    const mid = POND_AVOID.x + POND_AVOID.w / 2;
+    const sameSide = actor.x < mid;
+    dest = {
+      x: sameSide
+        ? clamp(dest.x, 0.05, POND_AVOID.x - 0.03)
+        : clamp(dest.x, POND_AVOID.x + POND_AVOID.w + 0.03, 0.95),
+      y: dest.y,
+    };
+    dest = avoidPond(dest.x, dest.y, actor.def.activityZone);
+  }
+
   actor.targetX = dest.x;
   actor.targetY = dest.y;
   const [spdMin, spdMax] = actor.def.movementSpeedRange;
   actor.speed = randRange(seed, `${actor.id}:spd:${now}`, spdMin, spdMax);
 
-  if (movement === "fly") {
-    actor.behavior = "fly";
-  } else if (movement === "hop" || movement === "short-hop") {
-    actor.behavior = "hop";
-    actor.hopPhase = 0;
-  } else {
-    actor.behavior = "walk";
-  }
+  actor.behavior = locomotionFor(movement);
+  actor.resumeBehavior = null;
+  if (actor.behavior === "hop") actor.hopPhase = 0;
   actor.behaviorUntil = now + 8;
 }
 
@@ -263,6 +346,7 @@ export class CreatureBehaviorEngine {
     for (const id of [...this.actors.keys()]) {
       if (!keep.has(id)) this.actors.delete(id);
     }
+    let nextSlot = this.actors.size;
     for (const spawn of spawns) {
       if (this.actors.has(spawn.id)) {
         const existing = this.actors.get(spawn.id)!;
@@ -274,6 +358,9 @@ export class CreatureBehaviorEngine {
       const jitter =
         spawn.scaleJitter ??
         (hash01(`${this.seed}:${spawn.id}:scale`) - 0.5) * 0.08;
+      const slotIndex =
+        Math.floor(hash01(`${this.seed}:${spawn.id}:slot`) * 15) || nextSlot;
+      nextSlot += 1;
       const start =
         spawn.x != null && spawn.y != null
           ? avoidPond(spawn.x, spawn.y, spawn.def.activityZone)
@@ -281,7 +368,7 @@ export class CreatureBehaviorEngine {
               spawn.def.activityZone,
               this.seed,
               `spawn:${spawn.id}`,
-              this.actors.size,
+              slotIndex,
             );
       const [spdMin, spdMax] = spawn.def.movementSpeedRange;
       const actor: InternalActor = {
@@ -299,12 +386,14 @@ export class CreatureBehaviorEngine {
         behavior: "idle",
         behaviorUntil: this.time + randRange(this.seed, `${spawn.id}:t0`, 0.4, 2.2),
         hopPhase: 0,
+        resumeBehavior: null,
+        slotIndex,
         layer: spawn.layer,
         spriteUrl: spawn.spriteUrl,
         placeholder: spawn.placeholder,
       };
       this.actors.set(spawn.id, actor);
-      pickNextBehavior(actor, this.time + 0.01, this.seed);
+      pickNextBehavior(actor, this.time + 0.01, this.seed, [...this.actors.values()]);
     }
   }
 
@@ -314,8 +403,9 @@ export class CreatureBehaviorEngine {
 
     const list = [...this.actors.values()].slice(0, this.maxVisible);
     for (const actor of list) {
-      this.tickActor(actor, dt);
+      this.tickActor(actor, dt, list);
     }
+    this.softSeparate(list);
     return list.map((a) => this.toRender(a));
   }
 
@@ -325,14 +415,51 @@ export class CreatureBehaviorEngine {
       .map((a) => this.toRender(a));
   }
 
-  private tickActor(actor: InternalActor, dt: number): void {
+  private softSeparate(list: InternalActor[]): void {
+    if (this.loud || this.reducedMotion) return;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i]!;
+        const b = list[j]!;
+        // Only soft-separate within similar bands (ground vs air).
+        const aAir = isAirZone(a.def.activityZone);
+        const bAir = isAirZone(b.def.activityZone);
+        if (aAir !== bAir) continue;
+        const dx = a.x - b.x;
+        const dy = (a.y - b.y) * 1.2;
+        const d = Math.hypot(dx, dy);
+        if (d >= SOFT_SEP_DIST || d < 1e-5) continue;
+        const push = ((SOFT_SEP_DIST - d) / SOFT_SEP_DIST) * SOFT_SEP_STRENGTH;
+        const nx = dx / d;
+        const ny = dy / d;
+        a.x = clamp(a.x + nx * push, 0.04, 0.96);
+        a.y = clamp(a.y + ny * push * 0.85, 0.08, 0.94);
+        b.x = clamp(b.x - nx * push, 0.04, 0.96);
+        b.y = clamp(b.y - ny * push * 0.85, 0.08, 0.94);
+        const sa = avoidPond(a.x, a.y, a.def.activityZone);
+        const sb = avoidPond(b.x, b.y, b.def.activityZone);
+        a.x = sa.x;
+        a.y = sa.y;
+        b.x = sb.x;
+        b.y = sb.y;
+      }
+    }
+  }
+
+  private tickActor(
+    actor: InternalActor,
+    dt: number,
+    peers: InternalActor[],
+  ): void {
     if (this.loud) {
       if (this.feedbackMode === "shy") {
         actor.behavior = "hide";
+        actor.resumeBehavior = null;
         return;
       }
       if (this.feedbackMode === "sleepy") {
         actor.behavior = "rest";
+        actor.resumeBehavior = null;
         return;
       }
       // gentle — pause locomotion
@@ -342,22 +469,32 @@ export class CreatureBehaviorEngine {
     if (actor.behavior === "hide" || actor.behavior === "rest") {
       // Recovered from loud — resume natural cycle.
       actor.behavior = "idle";
+      actor.resumeBehavior = null;
       actor.behaviorUntil = this.time + 0.6;
     }
 
     if (this.reducedMotion) {
       actor.behavior = "idle";
+      actor.resumeBehavior = null;
       return;
     }
 
     if (this.time >= actor.behaviorUntil) {
-      if (
+      if (actor.behavior === "turn") {
+        // Continue toward existing target after facing change.
+        const resume =
+          actor.resumeBehavior ?? locomotionFor(actor.def.movementType);
+        actor.behavior = resume;
+        actor.resumeBehavior = null;
+        if (actor.behavior === "hop") actor.hopPhase = 0;
+        actor.behaviorUntil = this.time + 6;
+      } else if (
         actor.behavior === "walk" ||
         actor.behavior === "hop" ||
         actor.behavior === "fly"
       ) {
-        // Arrived or timed out → observe briefly
         actor.behavior = "observe";
+        actor.resumeBehavior = null;
         actor.behaviorUntil =
           this.time +
           randRange(
@@ -367,7 +504,7 @@ export class CreatureBehaviorEngine {
             actor.def.idleDurationRange[1] * 0.7,
           );
       } else {
-        pickNextBehavior(actor, this.time, this.seed);
+        pickNextBehavior(actor, this.time, this.seed, peers);
       }
     }
 
@@ -394,6 +531,7 @@ export class CreatureBehaviorEngine {
     if (Math.abs(dx) > 0.002) {
       const nextFacing: 1 | -1 = dx >= 0 ? 1 : -1;
       if (nextFacing !== actor.facing && actor.behavior !== "hop") {
+        actor.resumeBehavior = actor.behavior;
         actor.behavior = "turn";
         actor.facing = nextFacing;
         actor.behaviorUntil = this.time + 0.28;
@@ -413,9 +551,26 @@ export class CreatureBehaviorEngine {
     }
 
     const t = Math.min(1, step / dist);
-    actor.x = lerp(actor.x, actor.targetX, t);
-    actor.y = lerp(actor.y, actor.targetY, t);
-    const safe = avoidPond(actor.x, actor.y, actor.def.activityZone);
+    let nx = lerp(actor.x, actor.targetX, t);
+    let ny = lerp(actor.y, actor.targetY, t);
+
+    // If the step would enter the pond, slide along shore instead of flipping sides.
+    if (pathCrossesPond(actor.x, actor.y, nx, ny, actor.def.activityZone)) {
+      const mid = POND_AVOID.x + POND_AVOID.w / 2;
+      const shoreX =
+        actor.x < mid ? POND_AVOID.x - 0.02 : POND_AVOID.x + POND_AVOID.w + 0.02;
+      nx = lerp(actor.x, shoreX, Math.min(1, step / Math.abs(shoreX - actor.x || 0.01)));
+      ny = actor.y;
+      // Retarget to same side so we don't keep lunging across.
+      if (pathCrossesPond(actor.x, actor.y, actor.targetX, actor.targetY, actor.def.activityZone)) {
+        actor.targetX =
+          actor.x < mid
+            ? Math.min(actor.targetX, POND_AVOID.x - 0.04)
+            : Math.max(actor.targetX, POND_AVOID.x + POND_AVOID.w + 0.04);
+      }
+    }
+
+    const safe = avoidPond(nx, ny, actor.def.activityZone);
     actor.x = safe.x;
     actor.y = safe.y;
   }
@@ -436,6 +591,11 @@ export class CreatureBehaviorEngine {
     if (hidden) behavior = "hide";
     else if (resting) behavior = "rest";
 
+    const hopLift =
+      actor.behavior === "hop"
+        ? Math.max(0, Math.sin(actor.hopPhase * Math.PI))
+        : 0;
+
     return {
       id: actor.id,
       creatureId: actor.creatureId,
@@ -454,6 +614,8 @@ export class CreatureBehaviorEngine {
       groundAnchorY: actor.def.groundAnchor.y,
       spriteUrl: actor.spriteUrl,
       placeholder: actor.placeholder,
+      air: isAirZone(actor.def.activityZone) || actor.def.movementType === "fly",
+      hopLift,
     };
   }
 }

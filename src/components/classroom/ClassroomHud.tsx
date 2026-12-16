@@ -1,19 +1,22 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BookOpen,
   CircleHelp,
   Expand,
-  Maximize2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
   Settings,
+  Square,
+  Timer,
   Trees,
   Users,
 } from "lucide-react";
 import type { SessionMode, SessionPhase } from "@/lib/types";
+import { HudTooltipButton } from "./HudTooltip";
 import styles from "./classroom.module.css";
 
 interface ClassroomHudProps {
@@ -23,7 +26,8 @@ interface ClassroomHudProps {
   quietSeconds: number;
   discoveryLabel: string;
   fullscreen: boolean;
-  hideChrome: boolean;
+  /** When false, tooltips stay closed (HUD auto-hidden). */
+  tooltipsEnabled?: boolean;
   panelOpen: boolean;
   startDisabled?: boolean;
   startDisabledReason?: string | null;
@@ -41,42 +45,11 @@ interface ClassroomHudProps {
   onOpenHabitat: () => void;
   onOpenHelp: () => void;
   onOpenSimulator: () => void;
-  onRevealChrome: () => void;
 }
 
-function HudIconButton({
-  label,
-  onClick,
-  children,
-  primary,
-  danger,
-  disabled,
-  title,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-  primary?: boolean;
-  danger?: boolean;
-  disabled?: boolean;
-  title?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={`${styles.hudBtn} ${primary ? styles.hudBtnPrimary : ""} ${
-        danger ? styles.hudBtnDanger : ""
-      }`}
-      onClick={onClick}
-      aria-label={label}
-      title={title ?? label}
-      disabled={disabled}
-    >
-      {children}
-      <span className={styles.hudTooltip}>{label}</span>
-    </button>
-  );
-}
+const ICON = 18;
+const ICON_PRIMARY = 20;
+const STROKE = 2;
 
 export function ClassroomHud({
   phase,
@@ -85,7 +58,7 @@ export function ClassroomHud({
   quietSeconds,
   discoveryLabel,
   fullscreen,
-  hideChrome,
+  tooltipsEnabled = true,
   startDisabled,
   startDisabledReason,
   showSimulator,
@@ -102,7 +75,6 @@ export function ClassroomHud({
   onOpenHabitat,
   onOpenHelp,
   onOpenSimulator,
-  onRevealChrome,
 }: ClassroomHudProps) {
   const running = phase === "running";
   const paused = phase === "paused";
@@ -119,73 +91,118 @@ export function ClassroomHud({
     .padStart(2, "0");
   const timerText = `${mm}:${ss}`;
 
-  if (hideChrome) {
-    return (
-      <div className={`${styles.hud} ${styles.hudPeek}`}>
-        <HudIconButton label="Show controls" onClick={onRevealChrome}>
-          <Maximize2 size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
-        <HudIconButton
-          label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-          onClick={onToggleFullscreen}
-        >
-          {fullscreen ? (
-            <Minimize2 size={18} strokeWidth={2} aria-hidden />
-          ) : (
-            <Expand size={18} strokeWidth={2} aria-hidden />
-          )}
-        </HudIconButton>
-      </div>
-    );
-  }
+  const [progressOpen, setProgressOpen] = useState(false);
+  const progressId = useId();
+  const progressWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!tooltipsEnabled) setProgressOpen(false);
+  }, [tooltipsEnabled]);
+
+  useEffect(() => {
+    if (!progressOpen) return;
+    const onDoc = (e: PointerEvent) => {
+      if (!progressWrapRef.current?.contains(e.target as Node)) {
+        setProgressOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProgressOpen(false);
+    };
+    document.addEventListener("pointerdown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [progressOpen]);
+
+  const tip = tooltipsEnabled;
 
   return (
     <div className={styles.hud} data-hud="main">
       {/* Top-left: brand + class */}
       <div className={`${styles.hudCluster} ${styles.hudTopLeft}`}>
         <div className={styles.brandCompact}>
-          {/* Reserved: /brand/logo.svg when product confirms mark */}
-          <span className={styles.brandMarkDot} aria-hidden />
-          <span className={styles.brandCompactText}>Shy Critters</span>
+          <span
+            className={styles.brandMarkImg}
+            role="img"
+            aria-label="ShyCritters"
+            style={{ backgroundImage: "url(/brand/logo-mark.svg)" }}
+          />
+          <span className={styles.brandCompactText}>ShyCritters</span>
         </div>
-        <HudIconButton label={`Class: ${className}`} onClick={onOpenClass}>
-          <Users size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
+        <HudTooltipButton
+          label={`Class: ${className}`}
+          placement="bottom"
+          enabled={tip}
+          onClick={onOpenClass}
+        >
+          <Users size={ICON} strokeWidth={STROKE} aria-hidden />
+        </HudTooltipButton>
       </div>
 
-      {/* Top-right: timer + fullscreen */}
+      {/* Top-right: timer capsule + fullscreen */}
       <div className={`${styles.hudCluster} ${styles.hudTopRight}`}>
-        <div
-          className={styles.hudTimer}
-          role="timer"
-          aria-label={`Quiet time ${timerText}. ${discoveryLabel}`}
-        >
-          <span className={styles.hudTimerValue}>{timerText}</span>
-          <span className={styles.hudTimerMeta}>{discoveryLabel}</span>
+        <div className={styles.hudTimerWrap} ref={progressWrapRef}>
+          <button
+            type="button"
+            className={styles.hudTimerCapsule}
+            aria-label={`Quiet time ${timerText}. Show progress`}
+            aria-expanded={progressOpen}
+            aria-controls={progressId}
+            onClick={() => setProgressOpen((v) => !v)}
+          >
+            <Timer size={ICON} strokeWidth={STROKE} aria-hidden />
+            <span className={styles.hudTimerValue} role="timer" aria-label={`Quiet time ${timerText}`}>
+              {timerText}
+            </span>
+          </button>
+          {progressOpen && tip ? (
+            <div
+              id={progressId}
+              className={styles.hudProgressPop}
+              role="status"
+            >
+              {discoveryLabel}
+            </div>
+          ) : null}
         </div>
-        <HudIconButton
+        <HudTooltipButton
           label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          placement="bottom"
+          enabled={tip}
           onClick={onToggleFullscreen}
         >
           {fullscreen ? (
-            <Minimize2 size={18} strokeWidth={2} aria-hidden />
+            <Minimize2 size={ICON} strokeWidth={STROKE} aria-hidden />
           ) : (
-            <Expand size={18} strokeWidth={2} aria-hidden />
+            <Expand size={ICON} strokeWidth={STROKE} aria-hidden />
           )}
-        </HudIconButton>
+        </HudTooltipButton>
       </div>
 
       {/* Bottom-left: Help */}
       <div className={`${styles.hudCluster} ${styles.hudBottomLeft}`}>
-        <HudIconButton label="Help" onClick={onOpenHelp}>
-          <CircleHelp size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
+        <HudTooltipButton
+          label="Help"
+          placement="top"
+          enabled={tip}
+          onClick={onOpenHelp}
+        >
+          <CircleHelp size={ICON} strokeWidth={STROKE} aria-hidden />
+        </HudTooltipButton>
         {showSimulator ? (
-          <HudIconButton label="Simulated volume" onClick={onOpenSimulator}>
+          <HudTooltipButton
+            label="Simulated volume"
+            placement="top"
+            enabled={tip}
+            onClick={onOpenSimulator}
+          >
             <span className={styles.hudSimGlyph} aria-hidden>
               Sim
             </span>
-          </HudIconButton>
+          </HudTooltipButton>
         ) : null}
       </div>
 
@@ -213,51 +230,89 @@ export function ClassroomHud({
             </button>
           </div>
         ) : null}
-        <HudIconButton label="Reset session" onClick={onReset}>
-          <RotateCcw size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
+        <HudTooltipButton
+          label="Reset session"
+          placement="top"
+          enabled={tip}
+          onClick={onReset}
+        >
+          <RotateCcw size={ICON} strokeWidth={STROKE} aria-hidden />
+        </HudTooltipButton>
         {idleLike ? (
-          <HudIconButton
-            label="Start"
+          <HudTooltipButton
+            label={startDisabledReason ?? "Start"}
+            placement="top"
+            enabled={tip}
             primary
             onClick={onStart}
             disabled={startDisabled}
-            title={startDisabledReason ?? "Start"}
           >
-            <Play size={20} strokeWidth={2} aria-hidden />
-          </HudIconButton>
+            <Play size={ICON_PRIMARY} strokeWidth={STROKE} aria-hidden />
+          </HudTooltipButton>
         ) : null}
         {requesting ? (
           <span className={styles.hudStatusText}>Requesting mic…</span>
         ) : null}
         {running ? (
-          <HudIconButton label="Pause" onClick={onPause}>
-            <Pause size={20} strokeWidth={2} aria-hidden />
-          </HudIconButton>
+          <HudTooltipButton
+            label="Pause"
+            placement="top"
+            enabled={tip}
+            onClick={onPause}
+          >
+            <Pause size={ICON_PRIMARY} strokeWidth={STROKE} aria-hidden />
+          </HudTooltipButton>
         ) : null}
         {paused ? (
-          <HudIconButton label="Resume" primary onClick={onResume}>
-            <Play size={20} strokeWidth={2} aria-hidden />
-          </HudIconButton>
+          <HudTooltipButton
+            label="Resume"
+            placement="top"
+            enabled={tip}
+            primary
+            onClick={onResume}
+          >
+            <Play size={ICON_PRIMARY} strokeWidth={STROKE} aria-hidden />
+          </HudTooltipButton>
         ) : null}
         {!idleLike ? (
-          <HudIconButton label="End session" danger onClick={onEnd}>
-            <span className={styles.hudEndGlyph}>End</span>
-          </HudIconButton>
+          <HudTooltipButton
+            label="End session"
+            placement="top"
+            enabled={tip}
+            danger
+            onClick={onEnd}
+          >
+            <Square size={ICON} strokeWidth={STROKE} aria-hidden />
+          </HudTooltipButton>
         ) : null}
-        <HudIconButton label="Settings" onClick={onOpenSettings}>
-          <Settings size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
+        <HudTooltipButton
+          label="Settings"
+          placement="top"
+          enabled={tip}
+          onClick={onOpenSettings}
+        >
+          <Settings size={ICON} strokeWidth={STROKE} aria-hidden />
+        </HudTooltipButton>
       </div>
 
       {/* Bottom-right: Habitat + Codex */}
       <div className={`${styles.hudCluster} ${styles.hudBottomRight}`}>
-        <HudIconButton label="Habitat" onClick={onOpenHabitat}>
-          <Trees size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
-        <HudIconButton label="Codex" onClick={onOpenCodex}>
-          <BookOpen size={18} strokeWidth={2} aria-hidden />
-        </HudIconButton>
+        <HudTooltipButton
+          label="Habitat"
+          placement="top"
+          enabled={tip}
+          onClick={onOpenHabitat}
+        >
+          <Trees size={ICON} strokeWidth={STROKE} aria-hidden />
+        </HudTooltipButton>
+        <HudTooltipButton
+          label="Codex"
+          placement="top"
+          enabled={tip}
+          onClick={onOpenCodex}
+        >
+          <BookOpen size={ICON} strokeWidth={STROKE} aria-hidden />
+        </HudTooltipButton>
       </div>
     </div>
   );

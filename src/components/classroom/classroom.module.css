@@ -746,12 +746,9 @@
     max-width: calc(100% - 6rem);
   }
 
-  .hudTimerMeta {
-    display: none;
-  }
 }
 
-/* —— Phase 4A.1 living creatures —— */
+/* —— Phase 4A.1 / 4A.2 living creatures —— */
 .livingLayer {
   position: absolute;
   inset: 0;
@@ -759,14 +756,44 @@
   z-index: 4;
 }
 
+.livingPaused .creatureImg {
+  animation-play-state: paused !important;
+}
+
 .livingCreature {
   position: absolute;
   transform: translate(-50%, calc(-100% * var(--anchor-y, 0.95)));
   will-change: left, top, width;
-  transition: opacity 0.4s ease, filter 0.3s ease;
+  transition: opacity 0.4s ease;
+  filter: none;
+}
+
+.creatureShadow {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(52% * var(--shadow-width, 1));
+  height: 16%;
+  transform: translate(-50%, 35%) scale(var(--shadow-scale, 1));
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(8, 14, 10, 0.45) 0%,
+    rgba(8, 14, 10, 0.2) 42%,
+    transparent 74%
+  );
+  opacity: var(--shadow-opacity, 0.65);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.livingCreature[data-air="true"] .creatureShadow {
+  display: none;
 }
 
 .creatureFlip {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: auto;
   transform-origin: 50% 90%;
@@ -779,15 +806,6 @@
   z-index: 8;
   pointer-events: none;
   transition: opacity 0.45s ease, visibility 0.45s ease;
-}
-
-.hudPeek {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 0.4rem;
-  padding: calc(0.75rem + var(--sc-safe-top)) calc(0.75rem + var(--sc-safe-right)) 0 0;
-  pointer-events: auto;
 }
 
 .hudCluster {
@@ -839,17 +857,19 @@
   pointer-events: none;
 }
 
-.brandMarkDot {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #c6e6a8, #6f9e6a);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+.brandMarkImg {
+  width: 1.35rem;
+  height: 1.35rem;
+  display: block;
+  flex-shrink: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
 }
 
 .brandCompactText {
   font-family: var(--font-fraunces), var(--sc-font-display);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: rgba(244, 247, 242, 0.92);
@@ -857,8 +877,12 @@
 
 .hudBtn {
   position: relative;
+  box-sizing: border-box;
   width: 2.6rem;
   height: 2.6rem;
+  min-width: 2.6rem;
+  min-height: 2.6rem;
+  padding: 0;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(14, 24, 20, 0.62);
@@ -868,6 +892,7 @@
   justify-content: center;
   cursor: pointer;
   backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
   transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
 }
 
@@ -897,38 +922,56 @@
   border-color: rgba(255, 180, 160, 0.35);
 }
 
-.hudTooltip {
-  position: absolute;
-  bottom: calc(100% + 0.35rem);
-  left: 50%;
-  transform: translateX(-50%);
+.hudTooltipPortal {
+  position: fixed;
+  z-index: 10050;
   white-space: nowrap;
-  font-size: 0.7rem;
-  padding: 0.2rem 0.45rem;
-  border-radius: 0.35rem;
-  background: rgba(8, 14, 12, 0.9);
-  color: rgba(244, 247, 242, 0.95);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-}
-
-.hudBtn:hover .hudTooltip,
-.hudBtn:focus-visible .hudTooltip {
-  opacity: 1;
-}
-
-.hudTimer {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.05rem;
-  padding: 0.3rem 0.7rem;
-  border-radius: 0.85rem;
-  background: rgba(12, 22, 18, 0.55);
+  font-family: var(--font-source-sans), var(--sc-font-ui);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  padding: 0.28rem 0.5rem;
+  border-radius: 0.4rem;
+  background: rgba(8, 14, 12, 0.94);
+  color: rgba(244, 247, 242, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
-  min-width: 4.5rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.hudTooltipAbove,
+.hudTooltipBelow {
+  /* placement handled via top/left */
+}
+
+.hudTimerWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.hudTimerCapsule {
+  box-sizing: border-box;
+  height: 2.6rem;
+  min-height: 2.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.85rem 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 24, 20, 0.62);
+  color: rgba(244, 247, 242, 0.95);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  font: inherit;
+}
+
+.hudTimerCapsule:hover,
+.hudTimerCapsule:focus-visible {
+  background: rgba(28, 44, 36, 0.82);
+  border-color: rgba(255, 255, 255, 0.28);
+  outline: none;
 }
 
 .hudTimerValue {
@@ -936,11 +979,23 @@
   font-size: 0.95rem;
   font-weight: 600;
   color: rgba(244, 247, 242, 0.95);
+  letter-spacing: 0.02em;
 }
 
-.hudTimerMeta {
-  font-size: 0.65rem;
-  color: var(--sc-text-muted);
+.hudProgressPop {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 9;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  background: rgba(8, 14, 12, 0.94);
+  color: rgba(244, 247, 242, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .hudModeToggle {
@@ -974,7 +1029,6 @@
   padding: 0 0.4rem;
 }
 
-.hudEndGlyph,
 .hudSimGlyph {
   font-size: 0.7rem;
   font-weight: 600;
