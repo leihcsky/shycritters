@@ -4,9 +4,19 @@ import {
   SUGGESTED_CLASS_LIMIT,
   type ClassProfile,
   type ClassProgress,
+  type PendingEggSave,
   type AppSettings,
   DEFAULT_SETTINGS,
 } from "@/lib/types";
+import type { EggProgress, SessionMode } from "@/lib/types/session";
+import type { DiscoveredCreature } from "@/lib/types/creatures";
+import {
+  applyCompleteHatch,
+  buildPendingEggSave,
+  classKnownCreatureIds,
+  migrateClassProgress,
+  type CompleteHatchResult,
+} from "./progress";
 
 export const STORAGE_KEYS = {
   settings: "shycritters.settings.v1",
@@ -32,12 +42,7 @@ export function createDefaultClass(): ClassProfile {
 }
 
 export function emptyProgress(classId: string): ClassProgress {
-  return {
-    classId,
-    discoveries: [],
-    habitats: [],
-    pendingEgg: null,
-  };
+  return migrateClassProgress(classId, null);
 }
 
 /** In-memory store used until IndexedDB wiring (Phase 3). Persists via localStorage when available. */
@@ -48,17 +53,25 @@ export class ClassStore {
   private progress = new Map<string, ClassProgress>([
     [DEFAULT_CLASS_ID, emptyProgress(DEFAULT_CLASS_ID)],
   ]);
+  /** Optional inject for tests */
+  private storage: Storage | null =
+    typeof localStorage !== "undefined" ? localStorage : null;
+
+  /** Test helper — inject a mock Storage */
+  setStorageForTests(storage: Storage | null): void {
+    this.storage = storage;
+  }
 
   loadFromLocalStorage(): void {
-    if (typeof localStorage === "undefined") return;
+    if (!this.storage) return;
     try {
-      const rawClasses = localStorage.getItem(STORAGE_KEYS.classes);
+      const rawClasses = this.storage.getItem(STORAGE_KEYS.classes);
       if (rawClasses) {
         this.classes = JSON.parse(rawClasses) as ClassProfile[];
       }
-      const active = localStorage.getItem(STORAGE_KEYS.activeClassId);
+      const active = this.storage.getItem(STORAGE_KEYS.activeClassId);
       if (active) this.activeClassId = active;
-      const rawSettings = localStorage.getItem(STORAGE_KEYS.settings);
+      const rawSettings = this.storage.getItem(STORAGE_KEYS.settings);
       if (rawSettings) {
         const parsed = JSON.parse(rawSettings) as Partial<AppSettings> & {
           defaultMuted?: boolean;
@@ -67,16 +80,18 @@ export class ClassStore {
         this.settings = {
           ...DEFAULT_SETTINGS,
           ...rest,
-          // Migrate Phase 1 mic-mute flag → SFX mute
           defaultSfxMuted:
             rest.defaultSfxMuted ??
             (typeof defaultMuted === "boolean" ? defaultMuted : DEFAULT_SETTINGS.defaultSfxMuted),
         };
       }
       for (const profile of this.classes) {
-        const raw = localStorage.getItem(STORAGE_KEYS.progressPrefix + profile.id);
+        const raw = this.storage.getItem(STORAGE_KEYS.progressPrefix + profile.id);
         if (raw) {
-          this.progress.set(profile.id, JSON.parse(raw) as ClassProgress);
+          this.progress.set(
+            profile.id,
+            migrateClassProgress(profile.id, JSON.parse(raw)),
+          );
         } else if (!this.progress.has(profile.id)) {
           this.progress.set(profile.id, emptyProgress(profile.id));
         }
@@ -87,19 +102,39 @@ export class ClassStore {
   }
 
   persist(): { ok: boolean; error?: string } {
-    if (typeof localStorage === "undefined") {
+    if (!this.storage) {
       return { ok: false, error: "localStorage unavailable" };
     }
     try {
-      localStorage.setItem(STORAGE_KEYS.classes, JSON.stringify(this.classes));
-      localStorage.setItem(STORAGE_KEYS.activeClassId, this.activeClassId);
-      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(this.settings));
+      this.storage.setItem(STORAGE_KEYS.classes, JSON.stringify(this.classes));
+      this.storage.setItem(STORAGE_KEYS.activeClassId, this.activeClassId);
+      this.storage.setItem(STORAGE_KEYS.settings, JSON.stringify(this.settings));
       for (const [classId, progress] of this.progress) {
-        localStorage.setItem(
+        this.storage.setItem(
           STORAGE_KEYS.progressPrefix + classId,
           JSON.stringify(progress),
         );
       }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "save failed",
+      };
+    }
+  }
+
+  /** Persist only one class progress blob (used by hatch autosave). */
+  persistProgress(classId: string): { ok: boolean; error?: string } {
+    if (!this.storage) {
+      return { ok: false, error: "localStorage unavailable" };
+    }
+    try {
+      const progress = this.getProgress(classId);
+      this.storage.setItem(
+        STORAGE_KEYS.progressPrefix + classId,
+        JSON.stringify(progress),
+      );
       return { ok: true };
     } catch (err) {
       return {
@@ -175,8 +210,8 @@ export class ClassStore {
     if (this.activeClassId === id) {
       this.activeClassId = DEFAULT_CLASS_ID;
     }
-    if (typeof localStorage !== "undefined") {
-      localStorage.removeItem(STORAGE_KEYS.progressPrefix + id);
+    if (this.storage) {
+      this.storage.removeItem(STORAGE_KEYS.progressPrefix + id);
     }
     this.persist();
     return true;
@@ -185,43 +220,78 @@ export class ClassStore {
   getProgress(classId: string): ClassProgress {
     const existing = this.progress.get(classId);
     if (!existing) return emptyProgress(classId);
-    return {
-      ...existing,
-      pendingEgg: existing.pendingEgg ?? null,
-      discoveries: [...existing.discoveries],
-      habitats: [...existing.habitats],
-    };
+    return migrateClassProgress(classId, existing);
   }
 
-  getPendingEgg(classId: string): ClassProgress["pendingEgg"] {
+  knownCreatureIds(classId: string): string[] {
+    return classKnownCreatureIds(this.getProgress(classId));
+  }
+
+  getPendingEgg(classId: string): PendingEggSave | null {
     return this.getProgress(classId).pendingEgg;
   }
 
-  setPendingEgg(
-    classId: string,
-    pending: ClassProgress["pendingEgg"],
-  ): { ok: boolean; error?: string } {
-    const current = this.getProgress(classId);
-    this.progress.set(classId, { ...current, pendingEgg: pending });
-    return this.persist();
+  /**
+   * Save unfinished egg immediately (create / stage / pause / end / hide).
+   * Callers should throttle periodic saves — do not invoke every gameplay tick.
+   */
+  savePendingEgg(input: {
+    classId: string;
+    sceneId: string;
+    sessionSeed: string;
+    mode: Extract<SessionMode, "discovery" | "hatch">;
+    egg: EggProgress;
+  }): { ok: boolean; error?: string; pending: PendingEggSave } {
+    const pending = buildPendingEggSave(input);
+    const current = this.getProgress(input.classId);
+    this.progress.set(input.classId, { ...current, pendingEgg: pending });
+    const result = this.persistProgress(input.classId);
+    return { ...result, pending };
   }
 
   clearPendingEgg(classId: string): { ok: boolean; error?: string } {
-    return this.setPendingEgg(classId, null);
+    const current = this.getProgress(classId);
+    this.progress.set(classId, { ...current, pendingEgg: null });
+    return this.persistProgress(classId);
   }
 
-  recordDiscovery(
-    classId: string,
-    entry: ClassProgress["discoveries"][number],
-  ): void {
+  recordDiscovery(classId: string, entry: DiscoveredCreature): { ok: boolean; error?: string } {
     const current = this.getProgress(classId);
     if (current.discoveries.some((d) => d.creatureId === entry.creatureId)) {
-      return;
+      return { ok: true };
     }
     this.progress.set(classId, {
       ...current,
       discoveries: [...current.discoveries, entry],
     });
-    this.persist();
+    return this.persistProgress(classId);
+  }
+
+  /**
+   * Unified hatch completion — updates hatches + discoveries + clears pending
+   * in one progress snapshot, then persists once.
+   */
+  completeHatch(input: {
+    classId: string;
+    egg: EggProgress;
+    sceneId: string;
+    sessionSeed: string;
+  }): CompleteHatchResult & { persistOk?: boolean; persistError?: string } {
+    const current = this.getProgress(input.classId);
+    const { progress, result } = applyCompleteHatch(current, input);
+    this.progress.set(input.classId, progress);
+    const persisted = this.persistProgress(input.classId);
+    if (!persisted.ok) {
+      return {
+        ok: false,
+        error: persisted.error ?? "save failed",
+        persistOk: false,
+        persistError: persisted.error,
+      };
+    }
+    if (!result.ok) return result;
+    return { ...result, persistOk: true };
   }
 }
+
+export * from "./progress";

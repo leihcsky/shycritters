@@ -53,14 +53,25 @@ export function pickEggVariant(seed: string, eggId: string): EggVariant {
   return VARIANTS[hashPick(seed, `egg-var:${eggId}`, VARIANTS.length)]!;
 }
 
+/**
+ * Prefer creatures not yet in class history or this session.
+ * Reward is locked at egg creation — never re-roll for an existing eggId.
+ */
 export function pickHatchReward(input: {
   seed: string;
   eggId: string;
   roster: CreatureDefinition[];
+  /** Session discoveries so far */
   discoveredIds: string[];
+  /** Class-level codex / prior hatches */
+  classKnownIds?: string[];
 }): string {
-  const remaining = input.roster.filter((c) => !input.discoveredIds.includes(c.id));
-  const pool = remaining.length > 0 ? remaining : input.roster;
+  const known = new Set([
+    ...(input.classKnownIds ?? []),
+    ...input.discoveredIds,
+  ]);
+  const unseen = input.roster.filter((c) => !known.has(c.id));
+  const pool = unseen.length > 0 ? unseen : input.roster;
   if (pool.length === 0) return "leaf-fox";
   return pool[hashPick(input.seed, `egg-reward:${input.eggId}`, pool.length)]!.id;
 }
@@ -70,6 +81,7 @@ export function createHatchModeEgg(input: {
   targetMinutes: number;
   roster: CreatureDefinition[];
   discoveredIds: string[];
+  classKnownIds?: string[];
   eggId?: string;
 }): EggProgress {
   const eggId = input.eggId ?? `egg_${input.seed}_hatch`;
@@ -87,6 +99,7 @@ export function createHatchModeEgg(input: {
       eggId,
       roster: input.roster,
       discoveredIds: input.discoveredIds,
+      classKnownIds: input.classKnownIds,
     }),
     revealState: "none",
     completed: false,
@@ -98,6 +111,7 @@ export function createFusionEgg(input: {
   hatchAfterMinutes: number;
   roster: CreatureDefinition[];
   discoveredIds: string[];
+  classKnownIds?: string[];
   eggId?: string;
 }): EggProgress {
   const eggId = input.eggId ?? `egg_${input.seed}_fusion`;
@@ -115,6 +129,7 @@ export function createFusionEgg(input: {
       eggId,
       roster: input.roster,
       discoveredIds: input.discoveredIds,
+      classKnownIds: input.classKnownIds,
     }),
     revealState: "none",
     completed: false,
@@ -127,12 +142,16 @@ export function initialEggForStart(input: {
   seed: string;
   roster: CreatureDefinition[];
   discoveredIds?: string[];
+  classKnownIds?: string[];
   pending?: EggProgress | null;
 }): EggProgress | null {
+  // Continue: never re-roll reward / variant / targets.
   if (input.pending && !input.pending.completed) {
     return {
       ...input.pending,
       revealState: "none",
+      completed: false,
+      present: true,
     };
   }
   if (input.mode === "hatch") {
@@ -141,6 +160,7 @@ export function initialEggForStart(input: {
       targetMinutes: input.settings.hatch.hatchModeTargetMinutes,
       roster: input.roster,
       discoveredIds: input.discoveredIds ?? [],
+      classKnownIds: input.classKnownIds,
     });
   }
   return null;
@@ -148,14 +168,18 @@ export function initialEggForStart(input: {
 
 /**
  * Advance egg / fusion using newly accumulated effective seconds.
- * Pause / loud / hidden are already gated by the caller (only pass accrueSeconds > 0
- * when time is allowed to count). Progress never goes backwards.
+ *
+ * Settings rules while a session is active:
+ * - fusionEnabled / fusion timings affect only whether a *new* fusion egg can appear.
+ * - Once an egg exists, targetSeconds / reward / variant are frozen on the egg.
+ * - hatchModeTargetMinutes applies only when creating a new Hatch Mode egg.
  */
 export function advanceEgg(input: {
   session: SessionState;
   settings: AppSettings;
   accrueSeconds: number;
   roster: CreatureDefinition[];
+  classKnownIds?: string[];
 }): { egg: EggProgress | null; events: HatchGameplayEvent[] } {
   const events: HatchGameplayEvent[] = [];
   let egg = input.session.egg;
@@ -164,13 +188,12 @@ export function advanceEgg(input: {
     return { egg, events };
   }
 
-  // Fusion: mysterious egg appears after N minutes of effective quiet (discovery mode).
+  // Fusion: mysterious egg appears after N minutes of effective quiet (discovery mode only).
   if (
     !egg &&
     input.session.mode === "discovery" &&
     input.settings.fusionEnabled
   ) {
-    // Allow fractional minutes in tests; floor at 1 second of effective time.
     const appearAt = Math.max(1, input.settings.hatch.fusionEggAfterMinutes * 60);
     if (input.session.effectiveQuietSeconds + 1e-9 >= appearAt) {
       egg = createFusionEgg({
@@ -178,9 +201,9 @@ export function advanceEgg(input: {
         hatchAfterMinutes: input.settings.hatch.fusionHatchAfterMinutes,
         roster: input.roster,
         discoveredIds: input.session.discoveredIds,
+        classKnownIds: input.classKnownIds,
       });
       events.push({ type: "egg-appeared", eggId: egg.eggId });
-      // Newly appeared egg does not inherit prior quiet time toward hatch.
       return { egg, events };
     }
     return { egg, events };
@@ -194,7 +217,6 @@ export function advanceEgg(input: {
     egg.targetSeconds,
     egg.effectiveSeconds + input.accrueSeconds,
   );
-  // Never regress.
   if (nextSeconds + 1e-12 < egg.effectiveSeconds) {
     return { egg, events };
   }
@@ -233,24 +255,82 @@ export function advanceEgg(input: {
   return { egg, events };
 }
 
+/** Dismiss reveal and remove the hatched egg from the scene. */
 export function dismissEggReveal(egg: EggProgress | null): EggProgress | null {
   if (!egg || !egg.completed) return egg;
-  return { ...egg, revealState: "dismissed" };
+  return { ...egg, revealState: "dismissed", present: false };
 }
 
+/** Defer reveal — hide card but keep reward recoverable; remove egg sprite. */
 export function deferEggReveal(egg: EggProgress | null): EggProgress | null {
   if (!egg || !egg.completed) return egg;
-  return { ...egg, revealState: "deferred" };
+  return { ...egg, revealState: "deferred", present: false };
+}
+
+/** Re-open a deferred hatch reveal card. */
+export function showDeferredEggReveal(egg: EggProgress | null): EggProgress | null {
+  if (!egg || !egg.completed || egg.revealState !== "deferred") return egg;
+  return { ...egg, revealState: "awaiting", present: false };
 }
 
 export function abandonEgg(): null {
   return null;
 }
 
-/** Snapshot suitable for local pending-egg persistence (refresh-safe reward). */
+/** @deprecated use buildPendingEggSave from class-store */
 export function serializePendingEgg(egg: EggProgress): EggProgress {
   return {
     ...egg,
     revealState: "none",
+    completed: false,
   };
+}
+
+/**
+ * Resolve egg sprite URL. Prefers formal `stages` art when present;
+ * otherwise maps Batch 01 design variants as temporary stage cues.
+ */
+export function resolveEggSprite(
+  egg: EggProgress,
+  manifest: {
+    variants: {
+      gold: { url: string; placeholder: boolean };
+      blue: { url: string; placeholder: boolean };
+      star: { url: string; placeholder: boolean };
+      hatched: { url: string; placeholder: boolean };
+    };
+    stages?: {
+      stage0: { url: string; placeholder: boolean };
+      stage20: { url: string; placeholder: boolean };
+      stage50: { url: string; placeholder: boolean };
+      stage80: { url: string; placeholder: boolean };
+    };
+  },
+): { url: string; placeholder: boolean } {
+  if (egg.completed || egg.stagePercent >= 100) {
+    return {
+      url: manifest.variants.hatched.url,
+      placeholder: manifest.variants.hatched.placeholder,
+    };
+  }
+  if (manifest.stages) {
+    if (egg.stagePercent >= 80) return manifest.stages.stage80;
+    if (egg.stagePercent >= 50) return manifest.stages.stage50;
+    if (egg.stagePercent >= 20) return manifest.stages.stage20;
+    return manifest.stages.stage0;
+  }
+  if (egg.stagePercent >= 80) {
+    return {
+      url: manifest.variants.star.url,
+      placeholder: manifest.variants.star.placeholder,
+    };
+  }
+  if (egg.stagePercent >= 50) {
+    return {
+      url: manifest.variants.blue.url,
+      placeholder: manifest.variants.blue.placeholder,
+    };
+  }
+  const chosen = manifest.variants[egg.variant] ?? manifest.variants.gold;
+  return { url: chosen.url, placeholder: chosen.placeholder };
 }

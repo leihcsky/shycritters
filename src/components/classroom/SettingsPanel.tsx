@@ -128,6 +128,13 @@ export function SettingsPanel({
           Fusion eggs in Discovery ({settings.hatch.fusionEggAfterMinutes} min
           appear, then {settings.hatch.fusionHatchAfterMinutes} min hatch)
         </label>
+        {sessionRunning ? (
+          <p className={styles.hint}>
+            During a session: fusion on/off only affects whether a new egg can
+            still appear. An existing egg keeps its locked reward and target
+            time.
+          </p>
+        ) : null}
       </div>
 
       <div className={styles.field}>
@@ -176,6 +183,11 @@ export function SettingsPanel({
             })
           }
         />
+        <p className={styles.hint}>
+          Hatch Mode target applies when starting a new Hatch egg. Continuing a
+          saved egg keeps its original target. Hatch Mode does not run ordinary
+          Discovery spawns.
+        </p>
       </div>
 
       <div className={styles.field}>

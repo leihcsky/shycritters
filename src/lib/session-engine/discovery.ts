@@ -130,6 +130,8 @@ export function tickGameplay(input: {
   documentHidden?: boolean;
   maxVisible?: number;
   motionByCreatureId?: Record<string, AnimationKind | undefined>;
+  /** Class codex + prior hatch ids for reward preference */
+  classKnownIds?: string[];
 }): { session: SessionState; runtime: GameplayRuntime; events: GameplayEvent[] } {
   const events: GameplayEvent[] = [];
   let session = input.session;
@@ -211,8 +213,11 @@ export function tickGameplay(input: {
   }
 
   const maxVisible = input.maxVisible ?? input.roster.length;
+  // Hatch Mode focuses on the egg timer — no ordinary Discovery spawns.
+  const discoveryEnabled = session.mode !== "hatch";
 
   while (
+    discoveryEnabled &&
     !runtime.currentlyLoud &&
     effectiveQuietSeconds + 1e-9 >= nextDiscoveryAtSeconds
   ) {
@@ -304,13 +309,14 @@ export function tickGameplay(input: {
     settings: input.settings,
     accrueSeconds,
     roster: input.roster,
+    classKnownIds: input.classKnownIds,
   });
   const egg = hatchResult.egg;
   events.push(...hatchResult.events);
 
   for (const hatchEvent of hatchResult.events) {
     if (hatchEvent.type !== "hatch-completed") continue;
-    // Idempotent: reward creature once per egg (egg.completed already set in advanceEgg).
+    // Scene spawn only — durable hatch/discovery writes go through completeHatch.
     const def = input.roster.find((c) => c.id === hatchEvent.creatureId);
     if (!def) continue;
 
@@ -319,46 +325,40 @@ export function tickGameplay(input: {
     }
 
     const alreadyVisible = creatures.some((c) => c.creatureId === def.id);
-    if (!alreadyVisible) {
-      const spawned = spawnCreature({
-        def,
-        index: discoveredIds.length - 1,
-        seed: session.seed,
-        primaryMotion: input.motionByCreatureId?.[def.id],
-      });
-      if (creatures.length >= maxVisible) {
-        const removed = creatures[0]!;
-        creatures = applyFeedback(
-          [...creatures.slice(1), spawned],
-          input.settings.feedbackMode,
-          runtime.currentlyLoud,
-        );
-        events.push({
-          type: "rotated",
-          removedId: removed.creatureId,
-          addedId: def.id,
-        });
-      } else {
-        creatures = [...creatures, spawned];
-      }
+    if (alreadyVisible) continue;
+
+    const spawned = spawnCreature({
+      def,
+      index: discoveredIds.length - 1,
+      seed: session.seed,
+      primaryMotion: input.motionByCreatureId?.[def.id],
+    });
+    if (creatures.length >= maxVisible) {
+      const removed = creatures[0]!;
+      creatures = applyFeedback(
+        [...creatures.slice(1), spawned],
+        input.settings.feedbackMode,
+        runtime.currentlyLoud,
+      );
       events.push({
-        type: "discovered",
+        type: "rotated",
+        removedId: removed.creatureId,
+        addedId: def.id,
+      });
+    } else {
+      creatures = [...creatures, spawned];
+    }
+    // Keep hatch reveal separate from discovery events to avoid UI overwrite.
+    const idx = events.findIndex(
+      (e) => e.type === "hatch-completed" && e.eggId === hatchEvent.eggId,
+    );
+    if (idx >= 0) {
+      events[idx] = {
+        type: "hatch-completed",
+        eggId: hatchEvent.eggId,
         creatureId: def.id,
         instanceId: spawned.instanceId,
-        source: "hatch",
-      });
-      // Attach instance id onto the queued hatch-completed for consumers.
-      const idx = events.findIndex(
-        (e) => e.type === "hatch-completed" && e.eggId === hatchEvent.eggId,
-      );
-      if (idx >= 0) {
-        events[idx] = {
-          type: "hatch-completed",
-          eggId: hatchEvent.eggId,
-          creatureId: def.id,
-          instanceId: spawned.instanceId,
-        };
-      }
+      };
     }
   }
 

@@ -11,6 +11,8 @@ import {
   advanceEgg,
   dismissEggReveal,
   deferEggReveal,
+  pickHatchReward,
+  showDeferredEggReveal,
 } from "./hatch";
 
 const roster = listCreatures("forest");
@@ -310,7 +312,7 @@ describe("hatch mode", () => {
 });
 
 describe("egg reveal commands", () => {
-  it("dismisses and defers reveal without clearing completion", () => {
+  it("dismisses and defers reveal, removes egg sprite, can re-show deferred", () => {
     const egg = createHatchModeEgg({
       seed: "reveal",
       targetMinutes: 1,
@@ -320,8 +322,152 @@ describe("egg reveal commands", () => {
     egg.completed = true;
     egg.stagePercent = 100;
     egg.revealState = "revealing";
-    expect(dismissEggReveal(egg)?.revealState).toBe("dismissed");
-    expect(deferEggReveal(egg)?.revealState).toBe("deferred");
-    expect(dismissEggReveal(egg)?.completed).toBe(true);
+    const dismissed = dismissEggReveal(egg);
+    expect(dismissed?.revealState).toBe("dismissed");
+    expect(dismissed?.present).toBe(false);
+    expect(dismissed?.completed).toBe(true);
+
+    const deferred = deferEggReveal(egg);
+    expect(deferred?.revealState).toBe("deferred");
+    expect(deferred?.present).toBe(false);
+    expect(showDeferredEggReveal(deferred)?.revealState).toBe("awaiting");
+  });
+
+  it("Hatch Mode dismiss completes the session", () => {
+    let state = createSession({
+      phase: "running",
+      mode: "hatch",
+      egg: {
+        ...createHatchModeEgg({
+          seed: "done",
+          targetMinutes: 1,
+          roster,
+          discoveredIds: [],
+        }),
+        completed: true,
+        stagePercent: 100,
+        revealState: "awaiting",
+      },
+    });
+    state = reduceSession(state, { type: "DISMISS_EGG_REVEAL" });
+    expect(state.phase).toBe("completed");
+    expect(state.egg?.present).toBe(false);
+  });
+});
+
+describe("mode isolation and reward pool", () => {
+  it("Hatch Mode does not spawn ordinary Discovery critters", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      discovery: { firstAppearSeconds: 1, subsequentAppearSeconds: 1 },
+      fusionEnabled: false,
+    };
+    const egg = createHatchModeEgg({
+      seed: "iso",
+      targetMinutes: 1,
+      roster,
+      discoveredIds: [],
+      eggId: "egg_iso",
+    });
+    egg.targetSeconds = 600;
+    const { session, events } = runTicks(5, {
+      session: createSession({
+        phase: "running",
+        mode: "hatch",
+        seed: "iso",
+        nextDiscoveryAtSeconds: 1,
+        egg,
+      }),
+      settings,
+    });
+    expect(session.discoveredIds).toHaveLength(0);
+    expect(events.some((e) => e.type === "discovered")).toBe(false);
+    expect(session.egg?.effectiveSeconds ?? 0).toBeGreaterThan(4);
+  });
+
+  it("prefers class-unknown creatures for new hatch rewards", () => {
+    const reward = pickHatchReward({
+      seed: "pool",
+      eggId: "egg_pool",
+      roster,
+      discoveredIds: [],
+      classKnownIds: roster.slice(0, 5).map((c) => c.id),
+    });
+    expect(reward).toBe(roster[5]?.id);
+  });
+
+  it("does not backfill egg time across pause then resume gap", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      discovery: { firstAppearSeconds: 9999, subsequentAppearSeconds: 9999 },
+    };
+    const egg = createHatchModeEgg({
+      seed: "gap",
+      targetMinutes: 1,
+      roster,
+      discoveredIds: [],
+      eggId: "egg_gap",
+    });
+    egg.targetSeconds = 120;
+
+    let session = createSession({
+      phase: "running",
+      mode: "hatch",
+      seed: "gap",
+      egg,
+    });
+    let runtime = createGameplayRuntime();
+
+    for (let i = 0; i < 20; i++) {
+      const r = tickGameplay({
+        session,
+        settings,
+        smoothed: 30,
+        nowMonoMs: i * 100,
+        runtime,
+        roster,
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    const afterRun = session.egg?.effectiveSeconds ?? 0;
+    expect(afterRun).toBeGreaterThan(1.5);
+
+    // Pause: tick with paused phase resets anchor, no accrue.
+    session = { ...session, phase: "paused" };
+    for (let i = 20; i < 80; i++) {
+      const r = tickGameplay({
+        session,
+        settings,
+        smoothed: 30,
+        nowMonoMs: i * 100,
+        runtime,
+        roster,
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(session.egg?.effectiveSeconds).toBe(afterRun);
+
+    // Resume with re-anchored clock (lastMonoMs already at pause end).
+    session = { ...session, phase: "running" };
+    runtime = { ...runtime, lastMonoMs: 8000 };
+    for (let i = 0; i < 10; i++) {
+      const r = tickGameplay({
+        session,
+        settings,
+        smoothed: 30,
+        nowMonoMs: 8000 + i * 100,
+        runtime,
+        roster,
+        audioValid: true,
+      });
+      session = r.session;
+      runtime = r.runtime;
+    }
+    expect(session.egg?.effectiveSeconds ?? 0).toBeGreaterThan(afterRun);
+    expect((session.egg?.effectiveSeconds ?? 0) - afterRun).toBeLessThan(2);
   });
 });

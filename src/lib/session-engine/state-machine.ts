@@ -5,7 +5,11 @@ import {
   type SessionMode,
   type SessionState,
 } from "@/lib/types";
-import { deferEggReveal, dismissEggReveal } from "./hatch";
+import {
+  deferEggReveal,
+  dismissEggReveal,
+  showDeferredEggReveal,
+} from "./hatch";
 
 export type SessionCommand =
   | {
@@ -30,6 +34,7 @@ export type SessionCommand =
   | { type: "SET_SFX_MUTED"; sfxMuted: boolean }
   | { type: "DISMISS_EGG_REVEAL" }
   | { type: "DEFER_EGG_REVEAL" }
+  | { type: "SHOW_DEFERRED_EGG_REVEAL" }
   | { type: "ABANDON_EGG" }
   | { type: "SET_EGG"; egg: EggProgress | null }
   | { type: "ERROR"; code: string; message: string };
@@ -136,10 +141,23 @@ export function reduceSession(
       return { ...state, sfxMuted: command.sfxMuted };
     }
     case "DISMISS_EGG_REVEAL": {
-      return { ...state, egg: dismissEggReveal(state.egg) };
+      const egg = dismissEggReveal(state.egg);
+      // Hatch Mode: dismissing the reveal completes the session.
+      if (state.mode === "hatch" && egg && !egg.present) {
+        return {
+          ...state,
+          egg,
+          phase: "completed",
+          runningSubstate: null,
+        };
+      }
+      return { ...state, egg };
     }
     case "DEFER_EGG_REVEAL": {
       return { ...state, egg: deferEggReveal(state.egg) };
+    }
+    case "SHOW_DEFERRED_EGG_REVEAL": {
+      return { ...state, egg: showDeferredEggReveal(state.egg) };
     }
     case "ABANDON_EGG": {
       return { ...state, egg: null };

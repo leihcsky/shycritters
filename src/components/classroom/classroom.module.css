@@ -215,10 +215,29 @@
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
 }
 
+.revealCardAnimate {
+  animation: revealIn 0.55s ease-out both;
+}
+
 .revealCard h2 {
   margin: 0 0 0.4rem;
   font-family: var(--font-fraunces), var(--sc-font-display);
   font-size: 1.35rem;
+  color: var(--sc-text);
+}
+
+.revealSprite {
+  display: block;
+  width: clamp(96px, 18vw, 140px);
+  height: auto;
+  margin: 0.55rem auto 0.35rem;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+}
+
+.revealName {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
   color: var(--sc-text);
 }
 
@@ -228,6 +247,26 @@
   gap: 0.5rem;
   justify-content: center;
   margin-top: 0.85rem;
+  align-items: center;
+}
+
+.deferredChip {
+  position: absolute;
+  left: 50%;
+  top: calc(1rem + var(--sc-safe-top));
+  transform: translateX(-50%);
+  z-index: 8;
+}
+
+@keyframes revealIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 @keyframes eggBob {
