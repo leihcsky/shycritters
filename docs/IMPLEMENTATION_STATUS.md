@@ -38,7 +38,7 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | lint | Pass | |
 | test | Pass | **20 files, 101 tests** (incl. `idb-progress.test.ts` + habitat layout) |
 | build | Pass | Next.js 15.5.29 static export |
-| GitHub Actions | Pending push | |
+| GitHub Actions | **Pass** | [CI #11](https://github.com/leihcsky/shycritters/actions/runs/49726322949) (`8272e8a`, ~54s) |
 
 ## Screenshots
 
