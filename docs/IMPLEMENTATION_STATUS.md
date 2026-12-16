@@ -38,7 +38,7 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | lint | Pass | |
 | test | Pass | **17 files, 86 tests** |
 | build | Pass | Next.js 15.5.29 static export |
-| GitHub Actions | Confirm after push | |
+| GitHub Actions | Pass | [run 49684447721](https://github.com/leihcsky/shycritters/actions/runs/49684447721) |
 
 ## Unverified on device
 
