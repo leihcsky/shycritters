@@ -207,6 +207,130 @@ function listen(a, x, y) {
   ellipse(-6, -20, 7, 4, "#80a83c");
   c.restore();
 }
+// Sample the trees once per visit. The centre of the valley stays clear.
+function makeGrove() {
+  const layer = document.createElement("canvas");
+  layer.width = 1600;
+  layer.height = 530;
+  const g = layer.getContext("2d"),
+    rand = Math.random;
+  for (const [x, y, h, w] of [
+    [310, 432, 44, 1.2],
+    [588, 416, 29, 0.74],
+    [1070, 425, 36, 1.25],
+    [1310, 457, 71, 0.76],
+    [1378, 451, 45, 1.15],
+    [1532, 420, 28, 0.69],
+  ]) {
+    g.save();
+    g.translate(x + rand() * 34 - 17, y + rand() * 7);
+    g.scale((w * h) / 60, (h * (0.9 + 0.2 * rand())) / 60);
+    g.fillStyle = "#83954755";
+    g.beginPath();
+    g.ellipse(7, 0, 27, 2.2, 0, 0, pi * 2);
+    g.fill();
+    g.strokeStyle = "#937b51";
+    g.lineWidth = 2.4;
+    g.stroke(new Path2D("M0 0L1 -29M0 -10L-12 -26M1 -15L12 -26"));
+    for (let [r, color] of [
+      [18, "#749551"],
+      [13, "#8eb24b"],
+      [9, "#b5ca53"],
+      [5, "#cdd863"],
+    ]) {
+      g.fillStyle = color;
+      for (let j = 0; j < 34; j++) {
+        let a = rand() * 2 * pi,
+          d = rand() ** 0.5;
+        g.beginPath();
+        g.ellipse(
+          cos(a) * 19 * d,
+          -48 + r * 0.68 + sin(a) * 14 * d,
+          r * 0.65,
+          r * 0.62,
+          0,
+          0,
+          2 * pi,
+        );
+        g.fill();
+      }
+    }
+    g.restore();
+  }
+  return layer;
+}
+const grove = makeGrove();
+function rustle(a) {
+  if (reduced.matches || mode === "noise" || a.p < 0.78) return 0;
+  return 0.038 * sin(t * 19) * sin(pi * clamp((1 - a.p) / 0.22));
+}
+function peek(a, x, y) {
+  if (mode === "noise" || reduced.matches || a.p <= 0.74 || a.p >= 1) return;
+  c.save();
+  c.globalAlpha = sin((pi * (1 - a.p)) / 0.26);
+  for (let side of [-1, 1]) {
+    ellipse(x + side * 7, y, 5, 6, "#fff9da");
+    ellipse(x + side * 7 + a.dir * 1.5, y, 2.8, 4, "#294533");
+  }
+  c.fillStyle = "#fffde4";
+  c.font = "bold 28px Georgia";
+  c.strokeStyle = "#567045";
+  c.lineWidth = 4;
+  c.strokeText("?", x - 7, y - 18);
+  c.fillText("?", x - 7, y - 18);
+  c.restore();
+}
+function detail(a, x, y) {
+  if (reduced.matches) return;
+  const { i, k, dir, p } = a;
+  if (i === 2 && p > 0.56 && p < 0.99) {
+    let u = (p - 0.56) / 0.43;
+    for (let j = -3; j <= 3; j++)
+      if (j)
+        ellipse(
+          1220 + j * 19 * u,
+          627 - (42 + 14 * cos(j * 2)) * 4 * u * (1 - u),
+          3,
+          5 * (1 - u) + 1,
+          "#e0ffff",
+        );
+  }
+  if (mode === "noise" || p > 0) return;
+  const cycle = (t - changed + (mode === "recover" ? 20 : 0)) % 32;
+  c.save();
+  c.translate(x + [68, 95, 0, 73, 54, 44][i] * k * dir, y - (a.base - 32) * k);
+  if (i === 1 && cycle > 2 && cycle < 3.1) {
+    const u = (cycle - 2) / 1.1;
+    c.globalAlpha = 0.87 * (1 - u);
+    for (let j = 0; j < 5; j++)
+      ellipse(
+        dir * (32 + u * 64 + cos(j * 4) * 13),
+        16 - u * 43 + sin(j * 4) * 9,
+        5 + 10 * u,
+        5 + 10 * u,
+        "#fff9dc",
+      );
+  }
+  if (i === 3 && cycle > 3.2 && cycle < 4.9) {
+    let u = (cycle - 3.2) / 1.7;
+    c.globalAlpha = sin(pi * u);
+    c.translate(0, -12 - u * 41);
+    c.fillStyle = "#ee805f";
+    c.fill(new Path2D("M0 10C-30 -10 -7 -19 0 -9C7 -19 30 -10 0 10"));
+  }
+  if (i === 0 && t < 1.9) {
+    c.globalAlpha = sin((pi * t) / 1.9);
+    c.fillStyle = "#fffade";
+    for (let j = 0; j < 3; j++) {
+      c.save();
+      c.translate(j * 22 - 22, -12 - 13 * sin(j + t));
+      c.fill(new Path2D("M0 -12Q1 -1 8 0Q1 1 0 12Q-1 1 -8 0Q-1 -1 0 -12"));
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
 function drawActor(a) {
   let { i, id, k, base, p } = a,
     im = art[id],
@@ -245,6 +369,7 @@ function drawActor(a) {
     c.rect(0, 0, 1600, 674 - 50 * p);
     c.clip();
   }
+  detail(a, x, y - hop);
   listen(
     a,
     x + [72, 82, 0, 80, 55, 42][i] * k * a.dir,
@@ -279,7 +404,7 @@ function drawActor(a) {
       "M60 0H193L184 75L140 87L76 85Z",
       164,
       80,
-      0.1 * sin(3 * s) + 0.25 * alert - stretch * 0.23,
+      0.1 * sin(3 * s) + 0.48 * alert - stretch * 0.23,
     );
   } else if (i === 5) {
     let beat = sin(14 * s) * (0.62 + 0.38 * cos(2 * s));
@@ -298,6 +423,21 @@ function drawActor(a) {
     c.scale(1, 1 + alert * 0.035);
     c.translate(0, -base);
     quadruped(a, im, breath, alert);
+    if (
+      i === 0 &&
+      mode !== "noise" &&
+      !p &&
+      t - changed > 15 &&
+      a.motion === 0 &&
+      !reduced.matches &&
+      a.clock % 12 > 3.2 &&
+      a.clock % 12 < 4.12
+    ) {
+      ellipse(193, 98, 7.5, 7.5, "#dba064");
+      c.strokeStyle = "#613d24";
+      c.lineWidth = 2.7;
+      c.stroke(new Path2D("M188 98Q193 104 198 98"));
+    }
   }
   c.restore();
 }
@@ -334,6 +474,10 @@ function update(a, dt) {
 }
 function draw() {
   c.drawImage(art.meadow, 0, 0, 1600, 900);
+  c.save();
+  c.globalAlpha = 0.77;
+  c.drawImage(grove, 0, 0);
+  c.restore();
   const sway = 0.024 * sin(t * 1.4);
   prop("flowers", 627, 485, 54, sway);
   prop("flowers", 1485, 526, 84, -sway);
@@ -357,10 +501,12 @@ function draw() {
   c.drawImage(art.pond_frog, 0, 155, 269, 41, 1234, 669, 112, 18);
   drawActor(animals[2]);
   drawActor(animals[3]);
-  prop("bush", 130, 790, 375, sway * 0.35);
+  prop("bush", 130, 790, 375, sway * 0.35 + rustle(animals[3]));
+  peek(animals[3], 191, 682);
   prop("flowers", 277, 791, 145, -sway);
   drawActor(animals[4]);
-  prop("bush", 1480, 845, 348, -sway * 0.5);
+  prop("bush", 1480, 845, 348, -sway * 0.5 + rustle(animals[4]));
+  peek(animals[4], 1416, 752);
   prop("flowers", 1342, 845, 115, sway);
   prop("flowers", 660, 841, 102, sway);
   prop("rock", 40, 937, 363);
