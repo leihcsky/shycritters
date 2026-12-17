@@ -653,13 +653,12 @@ function walkBear(a, im) {
   const bob = move * 2.7 * cos(phase * 4 * pi);
   const pitch = 0.018 * move * sin(phase * 4 * pi) - 0.032 * a.alert;
   function limbPair(far) {
-    const shape = new Path2D(),
-      feet = [];
     for (const fore of [false, true]) {
+      const shape = new Path2D();
       const paw = pawAt(phase, fore, far);
       const base = far ? 169 : 175;
-      const ankleX = paw.x + (fore ? 1 : -4) - 4 * paw.lift * move;
-      const ankleY = base - 14 + (paw.y - base) * move;
+      const ankleX = paw.x + (fore ? 1 : -7) - 6 * paw.lift * move;
+      const ankleY = base - 11 + (paw.y - base) * move;
       const hip = fore ? 204 : 56;
       const jointY = (fore ? 87 : 81) + bob + (hip - 134) * pitch;
       const reach = ankleX - hip;
@@ -670,33 +669,40 @@ function walkBear(a, im) {
       const hockY = ankleY - 17;
       bearLeg(shape, hip, jointY, fore ? 32 : 40, kneeX, kneeY, fore ? 22 : 26);
       bearLeg(shape, kneeX, kneeY, fore ? 22 : 26, hockX, hockY, 20);
-      bearLeg(shape, hockX, hockY, 20, ankleX, ankleY, 17);
-      feet.push([ankleX, ankleY, paw.roll * move]);
-    }
-    c.save();
-    c.clip(shape);
-    const coat = c.createLinearGradient(0, 100, 0, 174);
-    coat.addColorStop(0, far ? "#784625" : "#a7693a");
-    coat.addColorStop(1, far ? "#693c22" : "#90532d");
-    c.fillStyle = coat;
-    c.fillRect(-80, 0, 420, 200);
-    // Opaque undercoat and one continuous fur pass below the belly.
-    if (!far) {
-      c.globalAlpha = 0.43;
-      c.drawImage(im, 53, 23, 135, 81, -42, 59 + bob, 345, 108);
-    }
-    c.restore();
-    for (const [x, y, turn] of feet) {
+      bearLeg(shape, hockX, hockY, 20, ankleX, ankleY - 5, 16);
+
       c.save();
-      c.translate(x, y);
-      c.rotate(turn);
-      c.fillStyle = far ? "#6c3e23" : "#93562e";
+      c.clip(shape);
+      // Rotate the coat with each leg. Sample only solid torso pixels,
+      // keeping the original brush marks at their painted scale.
+      c.save();
+      c.translate(hip, jointY);
+      c.rotate(-Math.atan2(reach, ankleY - jointY));
+      c.fillStyle = "#a6693b";
+      c.fillRect(-110, -75, 220, 220);
+      c.drawImage(im, 44, 22, 149, 83, -74, -34, 149, 83);
+      c.scale(1, -1);
+      c.drawImage(im, 44, 22, 149, 83, -74, -131, 149, 83);
+      c.restore();
+      c.translate(hip, jointY + 16);
+      const shade = c.createLinearGradient(0, 0, 0, 62);
+      shade.addColorStop(0, far ? "#351b0c61" : "#60260b00");
+      shade.addColorStop(1, far ? "#32180c80" : "#60260b33");
+      c.fillStyle = shade;
+      c.fillRect(-185, -90, 395, 180);
+      c.restore();
+      c.save();
+      c.translate(ankleX, ankleY);
+      c.rotate(paw.roll * move);
+      c.fillStyle = far ? "#754425" : "#95592f";
       c.fill(
-        new Path2D("M-17 0 Q-18 14 -6 14 H22 Q30 14 25 5 Q22 0 14 -1 L5 -5Z"),
+        new Path2D(
+          "M-16 -3 Q-19 10 -8 11 L21 11 Q31 10 25 2 Q22 -3 13 -4 L7 -7Z",
+        ),
       );
-      c.strokeStyle = far ? "#562e19" : "#693a23";
-      c.lineWidth = 1.6;
-      c.stroke(new Path2D("M13 8Q16 9 16 13M19 8Q22 9 22 12"));
+      c.strokeStyle = far ? "#5a331c" : "#754020";
+      c.lineWidth = 1.7;
+      c.stroke(new Path2D("M13 5Q16 6 16 10M19 5Q22 6 22 9"));
       c.restore();
     }
   }
