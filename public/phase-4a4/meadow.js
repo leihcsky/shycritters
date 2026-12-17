@@ -618,35 +618,114 @@ function stride(a, im) {
     1 + 0.012 * sin(t * 2 + a.i) + a.alert * 0.045,
   );
 }
-// Each foot stays planted during the support half of its stride.
-function walkBear(a, im) {
-  const amp = a.motion,
-    phase = a.step;
-  const legs = [
-    [0, 57, 22, 175, 0],
-    [57, 133, 92, 170, 0.5],
-    [133, 202, 164, 175, 0.61],
-    [202, 320, 256, 166, 0.11],
-  ];
-  for (const [left, right, foot, bottom, shift] of legs) {
-    const u = (phase + shift) % 1,
-      lift = Math.max(0, -sin(2 * pi * u)) * amp;
-    const dx = (u < 0.5 ? 0.5 - 2 * u : 2 * u - 1.5) * amp * 54;
-    const sy = 1 - (12 * lift) / (bottom - 134);
-    c.save();
-    c.translate(0, 134);
-    c.transform(1, 0, dx / (bottom - 134), sy, 0, 0);
-    c.drawImage(im, left, 132, right - left, 43, left, -2, right - left, 43);
-    c.restore();
-  }
-  c.save();
-  c.translate(0, 134);
-  c.scale(
-    1,
-    1 + 0.011 * sin(t * 2) + 0.02 * amp * cos(phase * 4 * pi) + 0.04 * a.alert,
+// Lateral sequence: hind, same-side fore, opposite hind, opposite fore.
+// Distance is measured in unscaled sprite pixels. The support paw cancels
+// body travel exactly, including slow starts and variable frame durations.
+const bearCycle = 156,
+  support = 0.62;
+function pawAt(phase, fore, far) {
+  const u = (phase + 2 - (far ? 0.5 : 0) - (fore ? 0.19 : 0)) % 1;
+  const q = clamp((u - support) / (1 - support));
+  const lift = sin(pi * q) ** 2;
+  const advance = bearCycle * (support / 2 - u + ease(q));
+  return {
+    x: (fore ? 205 : 52) + advance,
+    y: (far ? 169 : 175) - lift * (fore ? 28 : 24),
+    lift,
+    roll: lift * (0.19 + 0.37 * cos(pi * q)),
+    stance: u <= support,
+  };
+}
+function bearLeg(im, fore, far, rootX, rootY, paw) {
+  const x = paw.x,
+    y = paw.y - 11;
+  const bend = (fore ? -1 : 1) * (9 + 12 * paw.lift);
+  const kneeX = rootX + (x - rootX) * 0.51 + bend,
+    kneeY = (rootY + y) * 0.5;
+  const ankleX = x + (fore ? 1 : -7) - 6 * paw.lift;
+  const leg = new Path2D();
+  leg.moveTo(rootX - 31, rootY);
+  leg.bezierCurveTo(
+    rootX - 31,
+    rootY + 19,
+    kneeX - 22,
+    kneeY - 9,
+    kneeX - 20,
+    kneeY + 3,
   );
-  c.drawImage(im, 0, 0, 320, 135, 0, -134, 320, 135);
+  leg.quadraticCurveTo(ankleX - 17, y - 9, ankleX - 16, y + 2);
+  leg.quadraticCurveTo(ankleX, y + 14, ankleX + 16, y + 3);
+  leg.quadraticCurveTo(ankleX + 13, y - 7, kneeX + 20, kneeY + 2);
+  leg.bezierCurveTo(
+    kneeX + 26,
+    kneeY - 11,
+    rootX + 32,
+    rootY + 22,
+    rootX + 31,
+    rootY,
+  );
+  leg.bezierCurveTo(
+    rootX + 30,
+    rootY - 37,
+    rootX - 29,
+    rootY - 40,
+    rootX - 31,
+    rootY,
+  );
+  c.save();
+  c.clip(leg);
+  c.fillStyle = "#9f663a";
+  c.fillRect(-80, 0, 460, 200);
+  c.drawImage(im, 54, 26, 141, 82, rootX - 95, rootY - 35, 190, 128);
+  const shade = c.createLinearGradient(0, rootY - 10, 0, y);
+  shade.addColorStop(0, far ? "#351b0c61" : "#71381300");
+  shade.addColorStop(1, far ? "#32180c80" : "#60260b3a");
+  c.fillStyle = shade;
+  c.fillRect(-80, 0, 460, 200);
   c.restore();
+  c.save();
+  c.translate(ankleX, y);
+  c.rotate(paw.roll);
+  c.fillStyle = far ? "#754425" : "#95592f";
+  c.fill(
+    new Path2D("M-16 -3 Q-19 10 -8 11 L21 11 Q31 10 25 2 Q22 -3 13 -4 L7 -7Z"),
+  );
+  c.strokeStyle = far ? "#5a331c" : "#754020";
+  c.lineWidth = 1.7;
+  c.stroke(new Path2D("M13 5Q16 6 16 10M19 5Q22 6 22 9"));
+  c.restore();
+}
+function walkBear(a, im) {
+  const phase = a.step % 1,
+    move = a.bearWeight || 0;
+  const bob = move * 3.2 * cos(phase * 4 * pi);
+  const pitch = 0.021 * move * sin(phase * 4 * pi) - 0.032 * a.alert;
+  const back = 80 + bob - 74 * pitch,
+    front = 85 + bob + 74 * pitch;
+  function leg(fore, far) {
+    const paw = pawAt(phase, fore, far);
+    if (!paw.stance) {
+      paw.y = (far ? 169 : 175) + (paw.y - (far ? 169 : 175)) * move;
+      paw.roll *= move;
+      paw.lift *= move;
+    }
+    bearLeg(im, fore, far, fore ? 202 : 57, fore ? front : back, paw);
+  }
+  leg(false, true);
+  leg(true, true);
+  c.save();
+  c.translate(134, 80 + bob);
+  c.rotate(pitch);
+  c.scale(1, 1 + 0.009 * sin(a.clock * 2));
+  c.translate(-134, -80);
+  // Only the back, belly, neck and face are part of the rigid torso.
+  part(
+    im,
+    "M0 0H320V89H253 Q213 110 187 121 Q121 149 52 122 C22 117 9 101 14 77 L0 77Z",
+  );
+  c.restore();
+  leg(false, false);
+  leg(true, false);
 }
 // Arc away from the trunk, skim across the meadow edge and brake before gripping bark.
 function flight(a, im) {
@@ -741,7 +820,7 @@ function resident(n, individual) {
   c.translate(x, y);
   c.scale(dir * k, k);
   c.rotate(angle);
-  c.scale(1, sy);
+  c.scale(1, n === 6 ? 1 : sy);
   c.translate(-im.width / 2, -base);
   switch (n) {
     case 7:
@@ -825,22 +904,28 @@ function stepMotion(a, old, dt) {
   const i = a.i;
   const dx = a.pos - old;
   if (abs(dx) > 0.002 && ![2, 10, 16].includes(i)) a.dir = Math.sign(dx);
+  if (i === 6) {
+    a.stride = bearCycle / 2;
+    a.motion = abs(dx) > 0.001 ? 1 : 0;
+    a.bearWeight =
+      (a.bearWeight || 0) + (a.motion - (a.bearWeight || 0)) * clamp(dt * 12);
+    a.step = (a.step + abs(dx) / (a.k * bearCycle)) % 1;
+    return;
+  }
   a.stride =
-    i === 6
-      ? 54
-      : i === 7
-        ? 41
-        : i === 14
-          ? 17
-          : i >= 8
-            ? 24
-            : i === 0
-              ? 77
-              : i === 1
-                ? 41
-                : i === 4
-                  ? 133
-                  : 55;
+    i === 7
+      ? 41
+      : i === 14
+        ? 17
+        : i >= 8
+          ? 24
+          : i === 0
+            ? 77
+            : i === 1
+              ? 41
+              : i === 4
+                ? 133
+                : 55;
   a.step += abs(dx) / (a.k * a.stride * (i === 4 ? 1 : 2));
   a.motion = clamp(abs(dx) / Math.max(0.001, dt) / 28);
 }
