@@ -89,6 +89,7 @@ interface MeadowActor {
   pos: number;
   foot: number;
   motion: number;
+  bearWeight?: number;
   alert: number;
   stride: number;
   wait: number;
@@ -233,26 +234,58 @@ function habitatGroup(index: number): number {
   return 0;
 }
 
+// Lateral sequence: hind, same-side fore, opposite hind, opposite fore.
+// Distance is measured in unscaled sprite pixels. The support paw cancels
+// body travel exactly, including slow starts and variable frame durations.
+const bearCycle = 156;
+const support = 0.62;
+
+function pawAt(phase: number, fore: boolean, far: boolean): {
+  x: number;
+  y: number;
+  lift: number;
+  roll: number;
+  stance: boolean;
+} {
+  const u = (phase + 2 - (far ? 0.5 : 0) - (fore ? 0.19 : 0)) % 1;
+  const q = clamp((u - support) / (1 - support));
+  const lift = sin(pi * q) ** 2;
+  const advance = bearCycle * (support / 2 - u + ease(q));
+  return {
+    x: (fore ? 205 : 52) + advance,
+    y: (far ? 169 : 175) - lift * (fore ? 28 : 24),
+    lift,
+    roll: lift * (0.19 + 0.37 * cos(pi * q)),
+    stance: u <= support,
+  };
+}
+
 function stepMotion(a: MeadowActor, old: number, dt: number): void {
   const i = a.i;
   const dx = a.pos - old;
   if (abs(dx) > 0.002 && i !== 2 && i !== 10 && i !== 16) a.dir = Math.sign(dx);
+  if (i === 6) {
+    a.stride = bearCycle / 2;
+    a.motion = abs(dx) > 0.001 ? 1 : 0;
+    a.bearWeight =
+      (a.bearWeight || 0) + (a.motion - (a.bearWeight || 0)) * clamp(dt * 12);
+    a.step = (a.step + abs(dx) / (a.k * bearCycle)) % 1;
+    return;
+  }
   a.stride =
-    i === 6
-      ? 54
-      : i === 7
-        ? 41
-        : i === 14
-          ? 17
-          : i >= 8
-            ? 24
-            : i === 0
-              ? 77
-              : i === 1
-                ? 41
-                : i === 4
-                  ? 133
-                  : 55;
+    i === 7
+      ? 41
+      : i === 14
+        ? 17
+        : i >= 8
+          ? 24
+          : i === 0
+            ? 77
+            : i === 1
+              ? 41
+              : i === 4
+                ? 133
+                : 55;
   a.step += abs(dx) / (a.k * a.stride * (i === 4 ? 1 : 2));
   a.motion = clamp(abs(dx) / Math.max(0.001, dt) / 28);
 }
@@ -780,34 +813,94 @@ export function createMeadowEngine(
     );
   }
 
-  // Each foot stays planted during the support half of its stride.
+  // Join two rounded sections with their external tangents. Radius is measured
+  // across the bone, so the leg retains its volume at every stride angle.
+  function bearLeg(
+    shape: Path2D,
+    x: number,
+    y: number,
+    r: number,
+    X: number,
+    Y: number,
+    R: number,
+  ): void {
+    const angle = Math.atan2(Y - y, X - x);
+    const d = Math.hypot(X - x, Y - y);
+    const half = Math.acos(Math.min(1, (r - R) / Math.max(0.001, d)));
+    shape.moveTo(x + r * cos(angle + half), y + r * sin(angle + half));
+    shape.arc(x, y, r, angle + half, angle + 2 * pi - half);
+    shape.arc(X, Y, R, angle - half, angle + half);
+    shape.closePath();
+  }
+
   function walkBear(a: MeadowActor, im: HTMLImageElement): void {
-    const amp = a.motion;
-    const phase = a.step;
-    const legs: Array<[number, number, number, number, number]> = [
-      [0, 57, 22, 175, 0],
-      [57, 133, 92, 170, 0.5],
-      [133, 202, 164, 175, 0.61],
-      [202, 320, 256, 166, 0.11],
-    ];
-    for (const [left, right, , bottom, shift] of legs) {
-      const u = (phase + shift) % 1;
-      const lift = Math.max(0, -sin(2 * pi * u)) * amp;
-      const dx = (u < 0.5 ? 0.5 - 2 * u : 2 * u - 1.5) * amp * 54;
-      const sy = 1 - (12 * lift) / (bottom - 134);
-      c.save();
-      c.translate(0, 134);
-      c.transform(1, 0, dx / (bottom - 134), sy, 0, 0);
-      c.drawImage(im, left, 132, right - left, 43, left, -2, right - left, 43);
-      c.restore();
+    const phase = a.step % 1;
+    const move = a.bearWeight || 0;
+    const bob = move * 2.7 * cos(phase * 4 * pi);
+    const pitch = 0.018 * move * sin(phase * 4 * pi) - 0.032 * a.alert;
+    function limbPair(far: boolean): void {
+      for (const fore of [false, true]) {
+        const shape = new Path2D();
+        const paw = pawAt(phase, fore, far);
+        const base = far ? 169 : 175;
+        const ankleX = paw.x + (fore ? 1 : -7) - 6 * paw.lift * move;
+        const ankleY = base - 11 + (paw.y - base) * move;
+        const hip = fore ? 204 : 56;
+        const jointY = (fore ? 87 : 81) + bob + (hip - 134) * pitch;
+        const reach = ankleX - hip;
+        const kneeX = hip + 0.42 * reach + (fore ? -1 : 1) * (7 + 7 * paw.lift * move);
+        const kneeY = jointY + 0.49 * (ankleY - jointY);
+        const hockX = ankleX - 0.29 * reach + (fore ? 0 : -3);
+        const hockY = ankleY - 17;
+        bearLeg(shape, hip, jointY, fore ? 32 : 40, kneeX, kneeY, fore ? 22 : 26);
+        bearLeg(shape, kneeX, kneeY, fore ? 22 : 26, hockX, hockY, 20);
+        bearLeg(shape, hockX, hockY, 20, ankleX, ankleY - 5, 16);
+
+        c.save();
+        c.clip(shape);
+        // Rotate the coat with each leg. Sample only solid torso pixels,
+        // keeping the original brush marks at their painted scale.
+        c.save();
+        c.translate(hip, jointY);
+        c.rotate(-Math.atan2(reach, ankleY - jointY));
+        c.fillStyle = "#a6693b";
+        c.fillRect(-110, -75, 220, 220);
+        c.drawImage(im, 44, 22, 149, 83, -74, -34, 149, 83);
+        c.scale(1, -1);
+        c.drawImage(im, 44, 22, 149, 83, -74, -131, 149, 83);
+        c.restore();
+        c.translate(hip, jointY + 16);
+        const shade = c.createLinearGradient(0, 0, 0, 62);
+        shade.addColorStop(0, far ? "#351b0c61" : "#60260b00");
+        shade.addColorStop(1, far ? "#32180c80" : "#60260b33");
+        c.fillStyle = shade;
+        c.fillRect(-185, -90, 395, 180);
+        c.restore();
+        c.save();
+        c.translate(ankleX, ankleY);
+        c.rotate(paw.roll * move);
+        c.fillStyle = far ? "#754425" : "#95592f";
+        c.fill(
+          new Path2D("M-16 -3 Q-19 10 -8 11 L21 11 Q31 10 25 2 Q22 -3 13 -4 L7 -7Z"),
+        );
+        c.strokeStyle = far ? "#5a331c" : "#754020";
+        c.lineWidth = 1.7;
+        c.stroke(new Path2D("M13 5Q16 6 16 10M19 5Q22 6 22 9"));
+        c.restore();
+      }
     }
+    limbPair(true);
+    limbPair(false);
+    // Render the uninterrupted original shoulder and hip over both leg roots.
     c.save();
-    c.translate(0, 134);
-    c.scale(
-      1,
-      1 + 0.011 * sin(t * 2) + 0.02 * amp * cos(phase * 4 * pi) + 0.04 * a.alert,
+    c.translate(134, 80 + bob);
+    c.rotate(pitch);
+    c.scale(1, 1 + 0.009 * sin(a.clock * 2));
+    c.translate(-134, -80);
+    part(
+      im,
+      "M0 0H320V89H253 Q219 107 187 119 C153 129 112 138 81 125 Q21 109 14 79 L0 79Z",
     );
-    c.drawImage(im, 0, 0, 320, 135, 0, -134, 320, 135);
     c.restore();
   }
 
