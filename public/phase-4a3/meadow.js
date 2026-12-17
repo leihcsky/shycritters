@@ -25,7 +25,7 @@ const animals = [
   x,
   y,
   home,
-  k,
+  k: k * [0.78, 0.8, 0.88, 0.8, 0.81, 0.88][i],
   base,
   delay,
   duration,
@@ -177,6 +177,36 @@ function quadruped(a, im, breath, alert) {
   c.restore();
   pair(2);
 }
+// Each creature listens once. A quiet room cancels the cue immediately.
+function listen(a, x, y) {
+  if (mode !== "noise" || a.p > 0 || reduced.matches) return;
+  const u = (t - changed - a.delay) / 0.83;
+  if (u <= 0 || u >= 1) return;
+  const level = ease(u * 6) * ease((1 - u) * 5);
+  const size = level * (1 + 0.14 * sin(pi * clamp(u * 3)));
+  c.save();
+  c.translate(x, y - 5 * sin(pi * u));
+  c.scale(size, size);
+  c.rotate(0.13 * sin(pi * u * 2));
+  c.fillStyle = "#fffcdf";
+  c.strokeStyle = "#ae642e";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(0, 0, 19, 0, pi * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#b15120";
+  c.beginPath();
+  c.roundRect(-3.3, -12, 6.6, 15, 3);
+  c.fill();
+  ellipse(0, 9, 3.4, 3.4, "#b15120");
+  // Paired leaves echo the meadow instead of an alarm light.
+  c.rotate(-0.48);
+  ellipse(6, -20, 8, 4, "#417747");
+  c.rotate(0.93);
+  ellipse(-6, -20, 7, 4, "#80a83c");
+  c.restore();
+}
 function drawActor(a) {
   let { i, id, k, base, p } = a,
     im = art[id],
@@ -215,6 +245,11 @@ function drawActor(a) {
     c.rect(0, 0, 1600, 674 - 50 * p);
     c.clip();
   }
+  listen(
+    a,
+    x + [72, 82, 0, 80, 55, 42][i] * k * a.dir,
+    y - hop - (base - 32) * k - 38,
+  );
   c.translate(x, y - hop);
   c.scale(k * a.dir, k);
   c.translate(-im.width / 2, -base);
@@ -271,7 +306,7 @@ function update(a, dt) {
     elapsed = t - changed,
     i = a.i;
   const delay = noisy
-    ? a.delay + 0.55
+    ? a.delay + 0.83
     : mode === "recover"
       ? i * 0.46 + 0.23
       : 0;
@@ -300,8 +335,8 @@ function update(a, dt) {
 function draw() {
   c.drawImage(art.meadow, 0, 0, 1600, 900);
   const sway = 0.024 * sin(t * 1.4);
-  prop("flowers", 510, 484, 79, sway);
-  prop("flowers", 1513, 546, 111, -sway);
+  prop("flowers", 627, 485, 54, sway);
+  prop("flowers", 1485, 526, 84, -sway);
   drawActor(animals[5]);
   drawActor(animals[0]);
   drawActor(animals[1]);
@@ -319,14 +354,14 @@ function draw() {
     );
   }
   prop("reeds", 1440, 679, 183, sway);
-  c.drawImage(art.pond_frog, 0, 155, 269, 41, 1227, 669, 126, 20);
+  c.drawImage(art.pond_frog, 0, 155, 269, 41, 1234, 669, 112, 18);
   drawActor(animals[2]);
   drawActor(animals[3]);
   prop("bush", 130, 790, 375, sway * 0.35);
   prop("flowers", 277, 791, 145, -sway);
   drawActor(animals[4]);
-  prop("bush", 1456, 845, 385, -sway * 0.5);
-  prop("flowers", 1322, 845, 138, sway);
+  prop("bush", 1480, 845, 348, -sway * 0.5);
+  prop("flowers", 1342, 845, 115, sway);
   prop("flowers", 660, 841, 102, sway);
   prop("rock", 40, 937, 363);
   prop("flowers", 198, 937, 217, sway);

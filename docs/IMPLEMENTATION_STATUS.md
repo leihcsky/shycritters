@@ -1,7 +1,9 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A.3 — visual review build 1** 
+Current phase: **Phase 4A.3 — visual review build 2** 
+
+Build 2 adds atmospheric valley depth, asymmetric tree placement, 12–22% smaller actors and staggered 830 ms sprout alerts that cancel on quiet. Standalone and offline smoke checks repeated in Chromium.
 
 Open /phase-4a3/ from the static export or serve public/phase-4a3/ directly.
 This standalone study uses synthetic controls (1 calm, 2 loud, 3 recover).
