@@ -636,139 +636,83 @@ function pawAt(phase, fore, far) {
     stance: u <= support,
   };
 }
-function bearLeg(im, fore, far, rootX, rootY, paw) {
-  const x = paw.x,
-    y = paw.y - 11;
-  const bend = (fore ? -1 : 1) * (9 + 12 * paw.lift);
-  const kneeX = rootX + (x - rootX) * 0.51 + bend,
-    kneeY = (rootY + y) * 0.5;
-  const ankleX = x + (fore ? 1 : -7) - 6 * paw.lift;
-  const leg = new Path2D();
-  if (!fore) {
-    // Let the haunch carry the upper leg. Flex the hock below it, without
-    // pinching the calf as the paw rolls back for the next swing.
-    const trail = clamp((rootX - ankleX) / 60);
-    const hockX = ankleX + (rootX - ankleX) * 0.26 - 6 * paw.lift;
-    const hockY = y - 18;
-    const rump = rootX - 39;
-    leg.moveTo(rump, rootY - 6);
-    leg.bezierCurveTo(
-      rump - 2,
-      rootY + 21,
-      hockX - 17,
-      hockY - 12,
-      hockX - 17,
-      hockY,
-    );
-    leg.quadraticCurveTo(ankleX - 18, y - 7, ankleX - 16, y + 3);
-    leg.quadraticCurveTo(ankleX, y + 15, ankleX + 17, y + 3);
-    leg.quadraticCurveTo(ankleX + 16, y - 6, hockX + 17 + trail * 7, hockY + 2);
-    leg.bezierCurveTo(
-      rootX + 6 + 8 * paw.lift,
-      rootY + 44,
-      rootX + 34,
-      rootY + 37,
-      rootX + 32,
-      rootY + 2,
-    );
-    leg.bezierCurveTo(
-      rootX + 34,
-      rootY - 41,
-      rump + 9,
-      rootY - 51,
-      rump,
-      rootY - 6,
-    );
-  } else {
-    leg.moveTo(rootX - 31, rootY);
-    leg.bezierCurveTo(
-      rootX - 31,
-      rootY + 19,
-      kneeX - 22,
-      kneeY - 9,
-      kneeX - 20,
-      kneeY + 3,
-    );
-    leg.quadraticCurveTo(ankleX - 17, y - 9, ankleX - 16, y + 2);
-    leg.quadraticCurveTo(ankleX, y + 14, ankleX + 16, y + 3);
-    leg.quadraticCurveTo(ankleX + 13, y - 7, kneeX + 20, kneeY + 2);
-    leg.bezierCurveTo(
-      kneeX + 26,
-      kneeY - 11,
-      rootX + 32,
-      rootY + 22,
-      rootX + 31,
-      rootY,
-    );
-    leg.bezierCurveTo(
-      rootX + 30,
-      rootY - 37,
-      rootX - 29,
-      rootY - 40,
-      rootX - 31,
-      rootY,
-    );
-  }
-  c.save();
-  c.clip(leg);
-  c.fillStyle = "#9f663a";
-  c.fillRect(-80, 0, 460, 200);
-  if (fore || far)
-    c.drawImage(im, 54, 26, 141, 82, rootX - 95, rootY - 35, 190, 128);
-  else {
-    // Match the torso's coat at the hip, use solid fur below the joint.
-    c.drawImage(im, 47, 22, 94, 86, -53, rootY - 6, 178, 111);
-  }
-  const shade = c.createLinearGradient(0, rootY - 10, 0, y);
-  shade.addColorStop(0, far ? "#351b0c61" : "#71381300");
-  if (!far && !fore) shade.addColorStop(0.53, "#60260b00");
-  shade.addColorStop(1, far ? "#32180c80" : "#60260b3a");
-  c.fillStyle = shade;
-  c.fillRect(-80, 0, 460, 200);
-  c.restore();
-  c.save();
-  c.translate(ankleX, y);
-  c.rotate(paw.roll);
-  c.fillStyle = far ? "#754425" : "#95592f";
-  c.fill(
-    new Path2D("M-16 -3 Q-19 10 -8 11 L21 11 Q31 10 25 2 Q22 -3 13 -4 L7 -7Z"),
-  );
-  c.strokeStyle = far ? "#5a331c" : "#754020";
-  c.lineWidth = 1.7;
-  c.stroke(new Path2D("M13 5Q16 6 16 10M19 5Q22 6 22 9"));
-  c.restore();
+// Join two rounded sections with their external tangents. Radius is measured
+// across the bone, so the leg retains its volume at every stride angle.
+function bearLeg(shape, x, y, r, X, Y, R) {
+  const angle = Math.atan2(Y - y, X - x);
+  const d = Math.hypot(X - x, Y - y);
+  const half = Math.acos(Math.min(1, (r - R) / Math.max(0.001, d)));
+  shape.moveTo(x + r * cos(angle + half), y + r * sin(angle + half));
+  shape.arc(x, y, r, angle + half, angle + 2 * pi - half);
+  shape.arc(X, Y, R, angle - half, angle + half);
+  shape.closePath();
 }
 function walkBear(a, im) {
   const phase = a.step % 1,
     move = a.bearWeight || 0;
-  const bob = move * 3.2 * cos(phase * 4 * pi);
-  const pitch = 0.021 * move * sin(phase * 4 * pi) - 0.032 * a.alert;
-  const back = 80 + bob - 74 * pitch,
-    front = 85 + bob + 74 * pitch;
-  function leg(fore, far) {
-    const paw = pawAt(phase, fore, far);
-    if (!paw.stance) {
-      paw.y = (far ? 169 : 175) + (paw.y - (far ? 169 : 175)) * move;
-      paw.roll *= move;
-      paw.lift *= move;
+  const bob = move * 2.7 * cos(phase * 4 * pi);
+  const pitch = 0.018 * move * sin(phase * 4 * pi) - 0.032 * a.alert;
+  function limbPair(far) {
+    const shape = new Path2D(),
+      feet = [];
+    for (const fore of [false, true]) {
+      const paw = pawAt(phase, fore, far);
+      const base = far ? 169 : 175;
+      const ankleX = paw.x + (fore ? 1 : -4) - 4 * paw.lift * move;
+      const ankleY = base - 14 + (paw.y - base) * move;
+      const hip = fore ? 204 : 56;
+      const jointY = (fore ? 87 : 81) + bob + (hip - 134) * pitch;
+      const reach = ankleX - hip;
+      const kneeX =
+        hip + 0.42 * reach + (fore ? -1 : 1) * (7 + 7 * paw.lift * move);
+      const kneeY = jointY + 0.49 * (ankleY - jointY);
+      const hockX = ankleX - 0.29 * reach + (fore ? 0 : -3);
+      const hockY = ankleY - 17;
+      bearLeg(shape, hip, jointY, fore ? 32 : 40, kneeX, kneeY, fore ? 22 : 26);
+      bearLeg(shape, kneeX, kneeY, fore ? 22 : 26, hockX, hockY, 20);
+      bearLeg(shape, hockX, hockY, 20, ankleX, ankleY, 17);
+      feet.push([ankleX, ankleY, paw.roll * move]);
     }
-    bearLeg(im, fore, far, fore ? 202 : 57, fore ? front : back, paw);
+    c.save();
+    c.clip(shape);
+    const coat = c.createLinearGradient(0, 100, 0, 174);
+    coat.addColorStop(0, far ? "#784625" : "#a7693a");
+    coat.addColorStop(1, far ? "#693c22" : "#90532d");
+    c.fillStyle = coat;
+    c.fillRect(-80, 0, 420, 200);
+    // Opaque undercoat and one continuous fur pass below the belly.
+    if (!far) {
+      c.globalAlpha = 0.43;
+      c.drawImage(im, 53, 23, 135, 81, -42, 59 + bob, 345, 108);
+    }
+    c.restore();
+    for (const [x, y, turn] of feet) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(turn);
+      c.fillStyle = far ? "#6c3e23" : "#93562e";
+      c.fill(
+        new Path2D("M-17 0 Q-18 14 -6 14 H22 Q30 14 25 5 Q22 0 14 -1 L5 -5Z"),
+      );
+      c.strokeStyle = far ? "#562e19" : "#693a23";
+      c.lineWidth = 1.6;
+      c.stroke(new Path2D("M13 8Q16 9 16 13M19 8Q22 9 22 12"));
+      c.restore();
+    }
   }
-  leg(false, true);
-  leg(true, true);
-  leg(false, false);
+  limbPair(true);
+  limbPair(false);
+  // Render the uninterrupted original shoulder and hip over both leg roots.
   c.save();
   c.translate(134, 80 + bob);
   c.rotate(pitch);
   c.scale(1, 1 + 0.009 * sin(a.clock * 2));
   c.translate(-134, -80);
-  // Only the back, belly, neck and face are part of the rigid torso.
   part(
     im,
-    "M0 0H320V89H253 Q213 110 187 121 Q121 149 52 122 C29 112 19 85 14 83 L0 83Z",
+    "M0 0H320V89H253 Q219 107 187 119 C153 129 112 138 81 125 Q21 109 14 79 L0 79Z",
   );
   c.restore();
-  leg(true, false);
 }
 // Arc away from the trunk, skim across the meadow edge and brake before gripping bark.
 function flight(a, im) {
