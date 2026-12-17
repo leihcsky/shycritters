@@ -1,0 +1,152 @@
+[
+  {
+    "file": "art/badger.webp",
+    "width": 322,
+    "height": 209,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/bear_walk.webp",
+    "width": 320,
+    "height": 175,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/bush.webp",
+    "width": 450,
+    "height": 258,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/butterfly.webp",
+    "width": 224,
+    "height": 196,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/chipmunk.webp",
+    "width": 251,
+    "height": 202,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/cloud_bunny.webp",
+    "width": 269,
+    "height": 216,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/firefly_deer.webp",
+    "width": 275,
+    "height": 307,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/flowers.webp",
+    "width": 450,
+    "height": 207,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/forest_bear.webp",
+    "width": 265,
+    "height": 264,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/forest_owl.webp",
+    "width": 290,
+    "height": 230,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/hedgehog.webp",
+    "width": 280,
+    "height": 194,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/leaf_fox.webp",
+    "width": 322,
+    "height": 208,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/meadow.webp",
+    "width": 1672,
+    "height": 941,
+    "hasAlpha": false
+  },
+  {
+    "file": "art/moss_dragon.webp",
+    "width": 315,
+    "height": 220,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/moss_moose.webp",
+    "width": 296,
+    "height": 304,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/mushroom_sprite.webp",
+    "width": 245,
+    "height": 237,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/pond_frog.webp",
+    "width": 278,
+    "height": 213,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/raccoon.webp",
+    "width": 281,
+    "height": 216,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/reeds.webp",
+    "width": 450,
+    "height": 242,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/rock.webp",
+    "width": 450,
+    "height": 176,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/sky_chirper.webp",
+    "width": 251,
+    "height": 230,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/squirrel.webp",
+    "width": 252,
+    "height": 221,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/woodland_wolf.webp",
+    "width": 303,
+    "height": 227,
+    "hasAlpha": true
+  },
+  {
+    "file": "art/woodpecker.webp",
+    "width": 223,
+    "height": 237,
+    "hasAlpha": true
+  },
+  {
+    "file": "sprout.svg",
+    "width": 120,
+    "height": 120,
+    "hasAlpha": true
+  }
+]

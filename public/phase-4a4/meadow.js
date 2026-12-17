@@ -170,7 +170,7 @@ function quadruped(a, im, breath, alert) {
       "M0 60H110L135 99L100 200H0Z",
       114,
       110,
-      0.15 * sin(t * 2.4) + 0.13 * alert,
+      0.15 * sin(t * 2.4 + (a.phase || 0)) + 0.13 * alert,
     );
     part(im, "M102 0H320V151L230 150L194 141L137 149L100 145Z");
   }
@@ -327,7 +327,8 @@ function detail(a, x, y) {
         );
   }
   if (mode === "noise" || p > 0) return;
-  const cycle = (t - changed + (mode === "recover" ? 20 : 0)) % 32;
+  const cycle =
+    (t + (a.phase || 0) - changed + (mode === "recover" ? 20 : 0)) % 32;
   c.save();
   c.translate(x + [68, 95, 0, 73, 54, 44][i] * k * dir, y - (a.base - 32) * k);
   if (i === 1 && cycle > 2 && cycle < 3.1) {
@@ -365,7 +366,7 @@ function detail(a, x, y) {
 function drawActor(a) {
   let { i, id, k, base, p } = a,
     im = art[id],
-    s = t + i * 1.72,
+    s = t + i * 1.72 + (a.phase || 0),
     alert = a.alert;
   if (p >= 1) return;
 
@@ -373,7 +374,7 @@ function drawActor(a) {
     y = a.y,
     hop = 0,
     breath = sin(s * 2.4) * 1.6;
-  if (i === 5) y += 39 * sin(s * 0.88) - p * 128;
+  if (i === 5) y += 39 * sin(s * 0.88) - p * (a.free ? 46 : 128);
   if (i === 4) {
     const phase = (a.pos - 964) / 86;
     const local = phase - Math.floor(phase);
@@ -385,8 +386,8 @@ function drawActor(a) {
     hop = sin(pi * clamp(p * 1.55)) * 75;
     y -= p * 50;
   }
-  if (i === 1) y += p * 34;
-  if (i === 3 || i === 4) y += p * 20;
+  if (!a.free && i === 1) y += p * 34;
+  if (!a.free && (i === 3 || i === 4)) y += p * 20;
   if (i !== 5 && i !== 2)
     ellipse(
       x,
@@ -409,7 +410,7 @@ function drawActor(a) {
   );
   c.translate(x, y - hop);
   c.scale(k * a.dir, k);
-  if (i === 1) c.scale(1, 1 - 0.34 * ease((p - 0.58) / 0.42));
+  if (!a.free && i === 1) c.scale(1, 1 - 0.34 * ease((p - 0.58) / 0.42));
   c.translate(-im.width / 2, -base);
   if (i === 2) {
     // Leave the sunning rock on the bank when the frog dives.
@@ -684,9 +685,9 @@ function flight(a, im) {
   c.restore();
 }
 
-function resident(n) {
+function resident(n, individual) {
   if (n >= count) return;
-  const a = animals[n],
+  const a = individual ?? animals[n],
     { id, k, p, dir, base } = a,
     im = n === 6 ? art.bear_walk : art[id],
     s = a.clock + n;
@@ -697,16 +698,17 @@ function resident(n) {
   if (p >= 1) return;
   if (n === 17) return flight(a, im);
   if (n === 10) y += 29 * sin(s * 1.24) - p * 62;
-  if (n === 11) y += 31 * sin(s * 2) + 13 * sin(s * 4.1) - p * 195;
-  if (n === 9) {
+  if (n === 11)
+    y += 31 * sin(s * 2) + 13 * sin(s * 4.1) - p * (a.free ? 48 : 195);
+  if (!a.free && n === 9) {
     y += 132 * p * p;
     if (p > 0.35) x += 70 * sin(pi * clamp((p - 0.35) / 0.65));
   }
   if (n === 12) y += 34 * p;
   if (n === 13) y -= abs(sin(p * pi * 6)) * 25;
-  if (n === 14) y += p * 21;
-  if (n === 15) y -= p * 74;
-  if (n === 16) y -= p * 2 + abs(sin(p * pi * 4)) * 15;
+  if (!a.free && n === 14) y += p * 21;
+  if (!a.free && n === 15) y -= p * 74;
+  if (n === 16) y -= (a.free ? 0 : p * 2) + abs(sin(p * pi * 4)) * 15;
   if (!p && !a.motion && !a.alert) {
     // Different rest poses between patrols.
     const pulse = Math.max(0, sin(s * 1.46)) ** 3;
@@ -749,14 +751,22 @@ function resident(n) {
       stride(a, im);
       break;
     case 10: {
-      const beat = sin(t * 6.2) * 0.56;
+      const beat = sin(t * 6.2 + (a.phase || 0)) * 0.56;
       part(im, "M0 0H112V158H0Z", 108, 125, beat);
       part(im, "M180 0H295V158H180Z", 182, 125, -beat);
       part(im, "M100 0H190V240H100Z", 145, 130, 0.07 * sin(s * 2));
       break;
     }
     case 11:
-      part(im, null, 112, 98, 0.18 * sin(s * 4), 0.64 + 0.36 * cos(t * 17), 1);
+      part(
+        im,
+        null,
+        112,
+        98,
+        0.18 * sin(s * 4),
+        0.64 + 0.36 * cos(t * 17 + (a.phase || 0)),
+        1,
+      );
       break;
     case 13:
       part(im, "M0 0H110V220H0Z", 102, 150, 0.14 * sin(s * 3));
@@ -809,6 +819,10 @@ function update(a, dt) {
   }
   if (i === 5 && !noisy && a.p === 0) a.offset = 449 * sin(a.clock * 0.38);
   a.pos = (a.x + a.offset) * (1 - a.p) + a.home * a.p;
+  stepMotion(a, old, dt);
+}
+function stepMotion(a, old, dt) {
+  const i = a.i;
   const dx = a.pos - old;
   if (abs(dx) > 0.002 && ![2, 10, 16].includes(i)) a.dir = Math.sign(dx);
   a.stride =
@@ -831,6 +845,7 @@ function update(a, dt) {
   a.motion = clamp(abs(dx) / Math.max(0.001, dt) / 28);
 }
 function draw() {
+  if (window.meadowLab) return meadowLab.paint();
   c.drawImage(art.meadow, 0, 0, 1600, 900);
   c.save();
   c.globalAlpha = 0.85;
@@ -888,15 +903,17 @@ function draw() {
 function frame(now) {
   const dt = Math.min(0.055, (now - prev) / 1000);
   prev = now;
-  if (!paused && !reduced.matches) {
-    t += dt;
-    animals.forEach((a) => update(a, dt));
+  if (!paused && (!reduced.matches || window.meadowLab?.isGrowing())) {
+    if (!reduced.matches) t += dt;
+    if (window.meadowLab) meadowLab.advance(dt);
+    else animals.forEach((a) => update(a, dt));
     draw();
   }
   requestAnimationFrame(frame);
 }
 function setMode(next) {
   mode = next;
+  if (window.meadowLab) meadowLab.transition(next);
   changed = t;
   document
     .querySelectorAll("nav button")
@@ -957,7 +974,8 @@ Promise.all(
     await im.decode();
   }),
 ).then(() => {
-  animals.forEach((a) => update(a, 0));
+  if (window.meadowLab) meadowLab.start();
+  else animals.forEach((a) => update(a, 0));
   draw();
   wake();
   requestAnimationFrame(frame);
