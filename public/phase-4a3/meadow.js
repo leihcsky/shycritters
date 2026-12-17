@@ -265,9 +265,9 @@ function rustle(a) {
   return 0.038 * sin(t * 19) * sin(pi * clamp((1 - a.p) / 0.22));
 }
 function peek(a, x, y) {
-  if (mode === "noise" || reduced.matches || a.p <= 0.74 || a.p >= 1) return;
+  if (mode === "noise" || reduced.matches || a.p <= 0.84 || a.p >= 1) return;
   c.save();
-  c.globalAlpha = sin((pi * (1 - a.p)) / 0.26);
+  c.globalAlpha = sin((pi * (1 - a.p)) / 0.16);
   for (let side of [-1, 1]) {
     ellipse(x + side * 7, y, 5, 6, "#fff9da");
     ellipse(x + side * 7 + a.dir * 1.5, y, 2.8, 4, "#294533");
@@ -337,6 +337,7 @@ function drawActor(a) {
     s = t + i * 1.72,
     alert = a.alert;
   if (p >= 1) return;
+  if ((i === 3 || i === 4) && mode !== "noise" && p > 0.84) return;
   let x = a.pos,
     y = a.y,
     hop = 0,
