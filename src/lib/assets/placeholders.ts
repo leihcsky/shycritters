@@ -1,4 +1,5 @@
 import type { AssetRef, CreatureVisualManifest, SceneManifest } from "@/lib/types";
+import { ART_ID_BY_CREATURE_ID } from "@/lib/meadow-engine/species";
 
 /** DEV SVG stand-ins only — Batch 01 WebP lives in forest-batch01 / manifests. */
 export const PLACEHOLDER_MARK = "DEV_PLACEHOLDER";
@@ -48,18 +49,24 @@ export const FOREST_SCENE_PLACEHOLDER: SceneManifest = {
 };
 
 export function creaturePlaceholderVisual(creatureId: string): CreatureVisualManifest {
-  const url = `/assets/placeholders/creatures/${creatureId}.svg`;
+  // Prefer meadow art for the 18 forest species — SVG placeholders only cover the original six.
+  const artId = ART_ID_BY_CREATURE_ID[creatureId];
+  const url = artId
+    ? `/phase-4a4/art/${artId}.webp`
+    : `/assets/placeholders/creatures/${creatureId}.svg`;
   const sprite = placeholderAsset(`${creatureId}-idle`, url, 160, 140);
   return {
     id: creatureId,
     version: 1,
     creatureId,
     activityZone:
-      creatureId === "sky-chirper"
+      creatureId === "sky-chirper" || creatureId === "forest-owl" || creatureId === "butterfly"
         ? "mid-air"
-        : creatureId === "cloud-bunny"
+        : creatureId === "cloud-bunny" || creatureId === "woodpecker"
           ? "low-air"
-          : "ground",
+          : creatureId === "pond-frog"
+            ? "water-edge"
+            : "ground",
     sprites: {
       idle: sprite,
       hide: sprite,

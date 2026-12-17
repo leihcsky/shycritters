@@ -98,6 +98,9 @@ interface MeadowActor {
   hold: number;
   free: boolean;
   leaving: boolean;
+  /** Armed by the staggered loud queue — shows ! then flees. */
+  fleeArmed: boolean;
+  fleeArmedAt: number;
 }
 
 interface SpeciesProto {
@@ -395,6 +398,8 @@ export function createMeadowEngine(
   let startToken = 0;
   let loadPromise: Promise<void> | null = null;
   let dirty = true;
+  /** Seconds until the next calm animal is armed to flee while loud. */
+  let nextFleeIn = 0;
 
   const count = 18;
 
@@ -583,10 +588,10 @@ export function createMeadowEngine(
     pair(2);
   }
 
-  // Each creature listens once. A quiet room cancels the cue immediately.
+  // Each creature listens once after it is armed — then flees.
   function listen(a: MeadowActor, x: number, y: number): void {
-    if (mode !== "noise" || a.p > 0 || reduced) return;
-    const u = (t - changed - a.delay) / 0.83;
+    if (!a.fleeArmed || a.p > 0 || reduced) return;
+    const u = (t - a.fleeArmedAt) / 0.9;
     if (u <= 0 || u >= 1) return;
     const level = ease(u * 6) * ease((1 - u) * 5);
     const size = level * (1 + 0.14 * sin(pi * clamp(u * 3)));
@@ -1246,11 +1251,21 @@ export function createMeadowEngine(
     herd = herd.filter((a) => !(a.leaving && a.p >= 1));
   }
 
+  function armFlee(a: MeadowActor): void {
+    if (a.fleeArmed || a.leaving || a.p > 0.05) return;
+    refuge(a);
+    a.fleeArmed = true;
+    a.fleeArmedAt = t;
+    a.hold = 0.9;
+    a.duration = Math.min(Math.max(1.15, a.duration * 0.7), 1.75);
+  }
+
   function advance(dt: number): void {
     if (reduced) {
       for (const a of herd) {
         a.p = feedback === "noise" || a.leaving ? 1 : 0;
         a.alert = feedback === "noise" ? 1 : 0;
+        a.fleeArmed = feedback === "noise";
         a.motion = 0;
         locate(a, 0);
         a.motion = 0;
@@ -1263,21 +1278,42 @@ export function createMeadowEngine(
     dropFinishedLeavers();
     if (feedback === "gentle") return;
 
+    // While loud: arm one animal at a time (! cue, then cover) — never clear the whole meadow at once.
+    if (feedback === "noise") {
+      nextFleeIn -= dt;
+      if (nextFleeIn <= 0) {
+        const calm = herd.filter(
+          (a) => !a.leaving && !a.fleeArmed && a.p < 0.05,
+        );
+        if (calm.length) {
+          armFlee(calm[Math.floor(Math.random() * calm.length)]!);
+          nextFleeIn = calm.length > 4 ? 1.7 : 2.3;
+        }
+      }
+    }
+
     const sleepy = feedback === "sleepy";
     for (const a of herd) {
-      const hide = feedback === "noise" || a.leaving;
       a.clock += dt;
-      a.alert = hide && feedback === "noise"
-        ? ease((t - changed - a.delay) * 5) * (1 - ease(a.p * 3))
-        : 0;
+      a.alert =
+        a.fleeArmed && feedback === "noise" && a.p < 0.2
+          ? ease((t - a.fleeArmedAt) * 4) * (1 - ease(a.p * 4))
+          : 0;
       if (sleepy && !a.leaving) {
         if (a.p > 0) a.p = clamp(a.p - dt / a.duration);
         locate(a, dt);
         continue;
       }
+      const intoCover = a.leaving || (feedback === "noise" && a.fleeArmed);
       if (a.hold > 0) a.hold -= dt;
-      else if (hide || a.p > 0) a.p = clamp(a.p + ((hide ? 1 : -1) * dt) / a.duration);
-      else roam(a, dt);
+      else if (intoCover || a.p > 0) {
+        // Loud + armed → into cover after !; calm → drip back after staggered hold.
+        a.p = clamp(a.p + ((intoCover ? 1 : -1) * dt) / a.duration);
+        if (a.p <= 0.001) {
+          a.p = 0;
+          a.fleeArmed = false;
+        }
+      } else roam(a, dt);
       locate(a, dt);
     }
     if (mode === "recover" && feedback === "calm" && herd.every((a) => a.p === 0 || a.leaving)) {
@@ -1286,21 +1322,56 @@ export function createMeadowEngine(
   }
 
   function transition(next: MeadowFeedback): void {
-    for (const a of herd) {
-      if (next === "noise" && !a.p) refuge(a);
-      if (next === "noise") a.hold = a.delay + 0.83;
-      else if (next === "calm") a.hold = random(0.1, 2.5);
-      else a.hold = 0;
-      if (next !== "noise") a.alert = 0;
-      if (reduced) {
+    if (next === "noise") {
+      nextFleeIn = 0.2;
+      for (const a of herd) {
+        if (a.p < 0.05) a.fleeArmed = false;
+      }
+      // Arm the first critter right away so teachers see ! → flee quickly.
+      const first = herd.filter((a) => !a.leaving && !a.fleeArmed && a.p < 0.05);
+      if (first.length) {
+        armFlee(first[Math.floor(Math.random() * first.length)]!);
+        nextFleeIn = 1.8;
+      }
+    } else if (next === "calm") {
+      nextFleeIn = 0;
+      // Cancel pending ! cues; animals already in cover drip back one after another.
+      let rank = 0;
+      for (const a of herd) {
+        if (a.p < 0.05 && a.fleeArmed) {
+          a.fleeArmed = false;
+          a.hold = 0;
+          a.alert = 0;
+          continue;
+        }
+        a.fleeArmed = a.p > 0.05;
+        if (a.p > 0.05) {
+          a.hold = 0.45 + rank * 0.9 + random(0, 0.45);
+          rank += 1;
+        } else {
+          a.hold = 0;
+        }
+        a.alert = 0;
+      }
+    } else {
+      nextFleeIn = 0;
+      for (const a of herd) {
+        a.hold = 0;
+        a.alert = 0;
+        if (a.p < 0.05) a.fleeArmed = false;
+      }
+    }
+    if (reduced) {
+      for (const a of herd) {
         a.p = next === "noise" || a.leaving ? 1 : 0;
         a.alert = next === "noise" ? 1 : 0;
+        a.fleeArmed = next === "noise";
         a.motion = 0;
         locate(a, 0);
         a.motion = 0;
       }
+      herd = herd.filter((a) => !a.leaving);
     }
-    if (reduced) herd = herd.filter((a) => !a.leaving);
   }
 
   function paintActor(a: MeadowActor): void {
@@ -1330,13 +1401,11 @@ export function createMeadowEngine(
         true,
       );
     }
-    if (art.pond_frog) {
-      c.drawImage(art.pond_frog, 0, 155, 269, 41, 1234, 669, 112, 18);
-    }
     const queue: Array<[number, () => void]> = herd.map((a) => [a.foot, () => paintActor(a)]);
+    // Pond-side rock stays on the bank (left of the water) so lily pads stay visible.
     for (const [id, x, y, w, lean] of [
-      ["rock", 1010, 623, 343, 0],
-      ["flowers", 906, 623, 100, sway],
+      ["rock", 860, 623, 300, 0],
+      ["flowers", 756, 623, 100, sway],
       ["reeds", 1440, 679, 183, sway],
       ["bush", 130, 790, 375, sway * 0.35],
       ["flowers", 277, 791, 145, -sway],
@@ -1349,6 +1418,15 @@ export function createMeadowEngine(
       ["flowers", 1556, 953, 268, -sway],
     ] as Array<[string, number, number, number, number]>) {
       queue.push([y, () => prop(id, x, y, w, lean)]);
+    }
+    // Lily pads share the pond foot line so bank rocks never bury them in z-order.
+    if (art.pond_frog) {
+      queue.push([
+        669,
+        () => {
+          c.drawImage(art.pond_frog!, 0, 155, 269, 41, 1234, 669, 112, 18);
+        },
+      ]);
     }
     queue.sort((a, b) => a[0] - b[0]).forEach((entry) => entry[1]());
     dirty = false;
@@ -1434,10 +1512,14 @@ export function createMeadowEngine(
       hold: 0,
       free: true,
       leaving: false,
+      fleeArmed: false,
+      fleeArmedAt: 0,
     };
     refuge(a, true);
     if (feedback === "noise") {
+      // Join already in cover while the room is loud — no mass re-arm.
       a.p = 1;
+      a.fleeArmed = true;
       a.alert = reduced ? 1 : 0;
     }
     locate(a, 0);

@@ -11,46 +11,81 @@ import styles from "./classroom.module.css";
 
 interface SettingsPanelProps {
   settings: AppSettings;
+  /** Live relative volume 0–100 (mic or simulator). */
+  level: number;
   sessionRunning: boolean;
+  meadowPreview: boolean;
   onChange: (patch: Partial<AppSettings>) => void;
   onClearCalibration: () => void;
   calibrating: boolean;
   calibrationMessage: string | null;
   onStartCalibration: () => void;
   onCancelCalibration: () => void;
+  onToggleMeadowPreview: () => void;
+}
+
+function discoveryPaceLabel(seconds: number): string {
+  if (seconds <= 60) return "Lively";
+  if (seconds <= 120) return "Normal";
+  return "Relaxed";
 }
 
 export function SettingsPanel({
   settings,
+  level,
   sessionRunning,
+  meadowPreview,
   onChange,
   onClearCalibration,
   calibrating,
   calibrationMessage,
   onStartCalibration,
   onCancelCalibration,
+  onToggleMeadowPreview,
 }: SettingsPanelProps) {
   const limit = settings.thresholds.partner;
+  const over = level > limit;
+  const fill = Math.max(0, Math.min(100, level));
 
   return (
-    <div>
-      <div className={styles.field}>
-        <label htmlFor="feedback-mode">Noise feedback</label>
-        <select
-          id="feedback-mode"
-          value={settings.feedbackMode}
-          onChange={(e) =>
-            onChange({ feedbackMode: e.target.value as FeedbackMode })
-          }
-        >
-          <option value="shy">Shy — hide</option>
-          <option value="gentle">Gentle — pause motion</option>
-          <option value="sleepy">Sleepy — rest</option>
-        </select>
-      </div>
+    <div className={styles.settingsBody}>
+      <section className={styles.settingsSection} aria-labelledby="volume-goal-heading">
+        <h3 id="volume-goal-heading" className={styles.settingsHeading}>
+          Volume goal
+        </h3>
+        <p className={styles.settingsLead}>
+          Keep the green bar under the line and animals come out. Cross the line
+          for a few seconds and they get shy.
+        </p>
 
-      <div className={styles.field}>
-        <label htmlFor="classroom-activity">Classroom activity</label>
+        <div
+          className={`${styles.goalMeter} ${over ? styles.goalMeterOver : ""}`}
+          role="img"
+          aria-label={`Room volume ${Math.round(fill)} of 100. Goal ${limit}.`}
+        >
+          <div className={styles.goalMeterTrack}>
+            <div
+              className={styles.goalMeterFill}
+              style={{ width: `${fill}%` }}
+            />
+            <div
+              className={styles.goalMeterLine}
+              style={{ left: `${limit}%` }}
+              title={`Goal: ${limit}`}
+            />
+          </div>
+          <div className={styles.goalMeterLabels}>
+            <span>Quiet</span>
+            <span className={over ? styles.goalMeterWarn : undefined}>
+              {over ? "Too loud" : "Under the line"}
+            </span>
+            <span>Loud</span>
+          </div>
+        </div>
+
+        <label className={styles.settingsLabel} htmlFor="classroom-activity">
+          Classroom activity
+        </label>
         <select
           id="classroom-activity"
           value={settings.classroomActivity}
@@ -62,20 +97,13 @@ export function SettingsPanel({
             });
           }}
         >
-          <option value="silent">Silent work</option>
-          <option value="independent">Independent work</option>
-          <option value="partner">Partner talk</option>
+          <option value="silent">Silent work — very quiet</option>
+          <option value="independent">Independent work — whispers OK</option>
+          <option value="partner">Partner talk — conversation voices</option>
         </select>
-        <p className={styles.hint}>
-          {activityLabel(settings.classroomActivity)} comfort limit:{" "}
-          <strong>{limit}</strong> (relative 0–100). Volume above this limit
-          starts the noise timer.
-        </p>
-      </div>
 
-      <div className={styles.field}>
-        <label htmlFor="volume-limit">
-          Comfort volume limit: {limit}
+        <label className={styles.settingsLabel} htmlFor="volume-limit">
+          Drag the goal line: {limit}
         </label>
         <input
           id="volume-limit"
@@ -92,12 +120,62 @@ export function SettingsPanel({
             })
           }
         />
-      </div>
+        <p className={styles.hint}>
+          Preset: {activityLabel(settings.classroomActivity)}. Short noises
+          (door knocks, a dropped book) are ignored — the room has to stay over
+          the line for a bit.
+        </p>
+      </section>
 
-      <div className={styles.field}>
-        <label htmlFor="discovery-interval">Appear frequency</label>
+      <section className={styles.settingsSection} aria-labelledby="loud-heading">
+        <h3 id="loud-heading" className={styles.settingsHeading}>
+          When it gets too loud
+        </h3>
+        <div className={styles.choiceStack} role="radiogroup" aria-label="Loud reaction">
+          {(
+            [
+              {
+                value: "shy" as FeedbackMode,
+                title: "Animals run to cover",
+                body: "One by one they show a ! then hide. When it’s calm, they drip back slowly — not all at once.",
+              },
+              {
+                value: "gentle" as FeedbackMode,
+                title: "Pause the scene",
+                body: "Everyone holds still. Nothing leaves — quiet time just waits.",
+              },
+              {
+                value: "sleepy" as FeedbackMode,
+                title: "Animals rest",
+                body: "They settle into a sleepy pose until the room calms down.",
+              },
+            ] as const
+          ).map((choice) => {
+            const active = settings.feedbackMode === choice.value;
+            return (
+              <button
+                key={choice.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`${styles.choiceCard} ${active ? styles.choiceCardActive : ""}`}
+                onClick={() => onChange({ feedbackMode: choice.value })}
+              >
+                <strong>{choice.title}</strong>
+                <span>{choice.body}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={styles.settingsSection} aria-labelledby="pace-heading">
+        <h3 id="pace-heading" className={styles.settingsHeading}>
+          How often animals appear
+        </h3>
         <select
           id="discovery-interval"
+          aria-labelledby="pace-heading"
           value={settings.discovery.subsequentAppearSeconds}
           onChange={(e) =>
             onChange({
@@ -108,159 +186,191 @@ export function SettingsPanel({
             })
           }
         >
-          <option value={60}>Every 60s after first</option>
-          <option value={120}>Every 120s after first</option>
-          <option value={300}>Every 300s after first</option>
+          <option value={60}>Lively — about every minute</option>
+          <option value={120}>Normal — about every 2 minutes</option>
+          <option value={300}>Relaxed — about every 5 minutes</option>
         </select>
         <p className={styles.hint}>
-          First critter appears after {settings.discovery.firstAppearSeconds}s
-          of effective volume.
+          First visitor after {settings.discovery.firstAppearSeconds} quiet
+          seconds, then {discoveryPaceLabel(settings.discovery.subsequentAppearSeconds).toLowerCase()}{" "}
+          pace. Only quiet time counts.
         </p>
-      </div>
+      </section>
 
-      <div className={styles.field}>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.fusionEnabled}
-            onChange={(e) => onChange({ fusionEnabled: e.target.checked })}
-          />{" "}
-          Fusion eggs in Discovery ({settings.hatch.fusionEggAfterMinutes} min
-          appear, then {settings.hatch.fusionHatchAfterMinutes} min hatch)
-        </label>
-        {sessionRunning ? (
-          <p className={styles.hint}>
-            During a session: fusion on/off only affects whether a new egg can
-            still appear. An existing egg keeps its locked reward and target
-            time.
-          </p>
-        ) : null}
-      </div>
-
-      <div className={styles.field}>
-        <label htmlFor="hatch-target">Hatch Mode target</label>
-        <select
-          id="hatch-target"
-          value={
-            (HATCH_MODE_PRESETS as readonly number[]).includes(
-              settings.hatch.hatchModeTargetMinutes,
-            )
-              ? String(settings.hatch.hatchModeTargetMinutes)
-              : "custom"
-          }
-          onChange={(e) => {
-            if (e.target.value === "custom") return;
-            onChange({
-              hatch: {
-                ...settings.hatch,
-                hatchModeTargetMinutes: clampHatchMinutes(Number(e.target.value)),
-              },
-            });
-          }}
+      <section className={styles.settingsSection} aria-labelledby="preview-heading">
+        <h3 id="preview-heading" className={styles.settingsHeading}>
+          Try the meadow
+        </h3>
+        <p className={styles.settingsLead}>
+          Peek at a full clearing with every forest critter — handy before you
+          project to the class.
+        </p>
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.btnPrimary}`}
+          onClick={onToggleMeadowPreview}
         >
-          {HATCH_MODE_PRESETS.map((m) => (
-            <option key={m} value={m}>
-              {m} minutes
-            </option>
-          ))}
-          <option value="custom">Custom (1–60)</option>
-        </select>
-        <label htmlFor="hatch-custom" className={styles.hint}>
-          Custom minutes
-        </label>
-        <input
-          id="hatch-custom"
-          type="number"
-          min={1}
-          max={60}
-          value={settings.hatch.hatchModeTargetMinutes}
-          onChange={(e) =>
-            onChange({
-              hatch: {
-                ...settings.hatch,
-                hatchModeTargetMinutes: clampHatchMinutes(Number(e.target.value)),
-              },
-            })
-          }
-        />
-        <p className={styles.hint}>
-          Hatch Mode target applies when starting a new Hatch egg. Continuing a
-          saved egg keeps its original target. Hatch Mode does not run ordinary
-          Discovery spawns.
-        </p>
-      </div>
-
-      <div className={styles.field}>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.reducedMotion}
-            onChange={(e) => onChange({ reducedMotion: e.target.checked })}
-          />{" "}
-          Reduced motion (limits egg / critter animation)
-        </label>
-      </div>
-
-      <div className={styles.field}>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.defaultSfxMuted}
-            onChange={(e) => onChange({ defaultSfxMuted: e.target.checked })}
-          />{" "}
-          Mute sound effects by default (does not stop mic detection)
-        </label>
-      </div>
-
-      <div className={styles.field}>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.useSimulatedInput}
-            onChange={(e) => onChange({ useSimulatedInput: e.target.checked })}
-          />{" "}
-          Use simulated volume (no microphone)
-        </label>
-      </div>
-
-      <div className={styles.field}>
-        {calibrating ? (
-          <button type="button" className={styles.btn} onClick={onCancelCalibration}>
-            Cancel calibration
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={styles.btn}
-            onClick={onStartCalibration}
-            disabled={settings.useSimulatedInput || sessionRunning}
-          >
-            Calibrate mic (5s quiet + 5s talk)
-          </button>
-        )}
+          {meadowPreview ? "Clear preview" : "Show all animals"}
+        </button>
         {sessionRunning ? (
           <p className={styles.hint}>
-            End the classroom session before calibrating. Calibration is disabled
-            while running, paused, or requesting the microphone.
-          </p>
-        ) : null}
-        {settings.calibration ? (
-          <p className={styles.hint}>
-            Calibration saved{" "}
-            {new Date(settings.calibration.capturedAt).toLocaleString()}.{" "}
-            <button type="button" className={styles.btn} onClick={onClearCalibration}>
-              Clear
-            </button>
+            Preview pauses the live session view until you clear it or End the
+            class.
           </p>
         ) : (
-          <p className={styles.hint}>No calibration — using default relative mapping.</p>
+          <p className={styles.hint}>
+            Preview does not save progress. Start a class when you’re ready for
+            real quiet-time discovery.
+          </p>
         )}
-        {calibrationMessage ? <p className={styles.hint}>{calibrationMessage}</p> : null}
-      </div>
+      </section>
 
-      <p className={styles.hint}>
-        Volume is relative (0–100), not real dB SPL. Audio stays on-device.
-      </p>
+      <details className={styles.settingsDetails}>
+        <summary>More options</summary>
+
+        <div className={styles.field}>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.fusionEnabled}
+              onChange={(e) => onChange({ fusionEnabled: e.target.checked })}
+            />{" "}
+            Mystery eggs during Discovery
+          </label>
+          <p className={styles.hint}>
+            After quiet work, an egg can appear and hatch into a permanent
+            resident for this class.
+          </p>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor="hatch-target">Hatch Mode length</label>
+          <select
+            id="hatch-target"
+            value={
+              (HATCH_MODE_PRESETS as readonly number[]).includes(
+                settings.hatch.hatchModeTargetMinutes,
+              )
+                ? String(settings.hatch.hatchModeTargetMinutes)
+                : "custom"
+            }
+            onChange={(e) => {
+              if (e.target.value === "custom") return;
+              onChange({
+                hatch: {
+                  ...settings.hatch,
+                  hatchModeTargetMinutes: clampHatchMinutes(
+                    Number(e.target.value),
+                  ),
+                },
+              });
+            }}
+          >
+            {HATCH_MODE_PRESETS.map((m) => (
+              <option key={m} value={m}>
+                {m} minutes
+              </option>
+            ))}
+            <option value="custom">Custom (1–60)</option>
+          </select>
+          <input
+            id="hatch-custom"
+            type="number"
+            min={1}
+            max={60}
+            aria-label="Custom hatch minutes"
+            value={settings.hatch.hatchModeTargetMinutes}
+            onChange={(e) =>
+              onChange({
+                hatch: {
+                  ...settings.hatch,
+                  hatchModeTargetMinutes: clampHatchMinutes(
+                    Number(e.target.value),
+                  ),
+                },
+              })
+            }
+          />
+        </div>
+
+        <div className={styles.field}>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.reducedMotion}
+              onChange={(e) => onChange({ reducedMotion: e.target.checked })}
+            />{" "}
+            Reduce motion
+          </label>
+        </div>
+
+        <div className={styles.field}>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.defaultSfxMuted}
+              onChange={(e) => onChange({ defaultSfxMuted: e.target.checked })}
+            />{" "}
+            Mute sound effects (microphone still listens)
+          </label>
+        </div>
+
+        <div className={styles.field}>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.useSimulatedInput}
+              onChange={(e) => onChange({ useSimulatedInput: e.target.checked })}
+            />{" "}
+            Practice with a fake volume slider (no microphone)
+          </label>
+        </div>
+
+        <div className={styles.field}>
+          {calibrating ? (
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={onCancelCalibration}
+            >
+              Cancel mic setup
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={onStartCalibration}
+              disabled={settings.useSimulatedInput || sessionRunning}
+            >
+              Set up microphone (optional)
+            </button>
+          )}
+          {sessionRunning ? (
+            <p className={styles.hint}>End the class before mic setup.</p>
+          ) : null}
+          {settings.calibration ? (
+            <p className={styles.hint}>
+              Mic setup saved{" "}
+              {new Date(settings.calibration.capturedAt).toLocaleString()}.{" "}
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={onClearCalibration}
+              >
+                Clear
+              </button>
+            </p>
+          ) : (
+            <p className={styles.hint}>
+              Optional: 5 seconds quiet + 5 seconds talking teaches the app your
+              room.
+            </p>
+          )}
+          {calibrationMessage ? (
+            <p className={styles.hint}>{calibrationMessage}</p>
+          ) : null}
+        </div>
+      </details>
     </div>
   );
 }

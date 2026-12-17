@@ -32,6 +32,7 @@ import {
   type Phase4AScenario,
 } from "@/lib/class-store/visual-review";
 import { listCreatures } from "@/lib/creature-registry";
+import { MEADOW_CREATURE_IDS } from "@/lib/meadow-engine";
 import { habitatFullyGrown } from "@/lib/scene-renderer";
 import {
   createGameplayRuntime,
@@ -136,6 +137,8 @@ export function ClassroomShell() {
   const [level, setLevel] = useState(0);
   const [pattern, setPattern] = useState<SimulatedVolumePattern>("quiet");
   const [panel, setPanel] = useState<PanelId>(null);
+  /** Settings “Show all animals” peek — does not write class progress. */
+  const [meadowPreview, setMeadowPreview] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [cssImmersive, setCssImmersive] = useState(false);
   const [chromeIdleHidden, setChromeIdleHidden] = useState(false);
@@ -152,9 +155,6 @@ export function ClassroomShell() {
   const [hydrationError, setHydrationError] = useState<string | null>(null);
   const [persistStatus, setPersistStatus] = useState<PersistStatus>("idle");
   const [persistRetrying, setPersistRetrying] = useState(false);
-  const [rotationMinute, setRotationMinute] = useState(() =>
-    Math.floor(Date.now() / 60000),
-  );
   const [pendingPrompt, setPendingPrompt] = useState<PendingEggSave | null>(
     null,
   );
@@ -310,6 +310,10 @@ export function ClassroomShell() {
           sceneId: commit.sceneId,
           sessionSeed: commit.seed,
         });
+        // Memory is updated before persist — always refresh the meadow so the
+        // hatched resident appears even when IndexedDB save fails.
+        setClassListTick((n) => n + 1);
+        bumpProgress();
         if (result.ok) {
           if (pendingHatchCommitRef.current === commit) {
             pendingHatchCommitRef.current = null;
@@ -321,8 +325,6 @@ export function ClassroomShell() {
             );
             setBanner("Hatch progress saved.");
           }
-          setClassListTick((n) => n + 1);
-          bumpProgress();
         } else {
           // Keep the commit so Retry stays available.
           pendingHatchCommitRef.current = commit;
@@ -485,14 +487,6 @@ export function ClassroomShell() {
     return store.onPersistStatus(setPersistStatus);
   }, [store]);
 
-  // Calm resident rotation (only matters when residents exceed the visible cap).
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setRotationMinute(Math.floor(Date.now() / 60000));
-    }, 60000);
-    return () => window.clearInterval(id);
-  }, []);
-
   useEffect(() => {
     const engine = engineRef.current;
     const unsub = engine.subscribe((sample) => {
@@ -572,6 +566,10 @@ export function ClassroomShell() {
         sessionPaused: false,
       });
 
+      // Keep in sync with meadowInstances — a lower cap rotates oldest
+      // creatures out and they appear to flee even when the room is calm.
+      const density = phase4A ? densityCount(phase4A) : null;
+      const visibleCap = density ?? MEADOW_MAX_VISIBLE;
       const result = tickGameplay({
         session: current,
         settings: settingsRef.current,
@@ -583,7 +581,7 @@ export function ClassroomShell() {
         roster: listCreatures("forest"),
         audioValid: freshness.valid,
         documentHidden: document.visibilityState === "hidden",
-        maxVisible: 6,
+        maxVisible: visibleCap,
         motionByCreatureId,
         classKnownIds: store.knownCreatureIds(activeClass.id),
       });
@@ -677,6 +675,7 @@ export function ClassroomShell() {
     return () => window.clearInterval(id);
   }, [
     motionByCreatureId,
+    phase4A,
     store,
     activeClass.id,
     clearRevealTimer,
@@ -714,37 +713,28 @@ export function ClassroomShell() {
     return density ?? MEADOW_MAX_VISIBLE;
   }, [phase4A]);
 
-  // Meadow instances: permanent residents + in-session discovery layer.
+  // Session creatures only — quiet discovery / hatch spawns.
+  // Hatch residents stay in Habitat/codex; they do not auto-appear on Start
+  // (that would break "animals come out when the room is quiet").
+  // Settings preview can temporarily show the full roster.
   const meadowInstances = useMemo(() => {
-    const habitat = store.getHabitat(activeClass.id, "forest");
-    const discovery = session.creatures.map((instance) => ({
+    if (meadowPreview) {
+      return MEADOW_CREATURE_IDS.map((creatureId) => ({
+        creatureId,
+        instanceId: `preview_${creatureId}`,
+      }));
+    }
+    const sceneLive =
+      session.phase === "running" ||
+      session.phase === "paused" ||
+      session.phase === "requesting" ||
+      session.phase === "completed";
+    if (!sceneLive) return [];
+    return session.creatures.map((instance) => ({
       creatureId: instance.creatureId,
       instanceId: instance.instanceId,
     }));
-    const residentCap = Math.max(0, maxVisible - discovery.length);
-    let residentList = habitat.residents;
-    if (residentList.length > residentCap && residentList.length > 0) {
-      const offset = rotationMinute % residentList.length;
-      residentList = [
-        ...residentList.slice(offset),
-        ...residentList.slice(0, offset),
-      ];
-    }
-    const residents = residentList.slice(0, residentCap).map((r) => ({
-      creatureId: r.creatureId,
-      instanceId: r.residentId,
-    }));
-    return [...residents, ...discovery];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    store,
-    activeClass.id,
-    classListTick,
-    progressTick,
-    session.creatures,
-    maxVisible,
-    rotationMinute,
-  ]);
+  }, [meadowPreview, session.creatures, session.phase]);
 
   // Habitat growth badge — meadow canvas owns scenery props.
   const sceneHabitat = useMemo(() => {
@@ -771,6 +761,7 @@ export function ClassroomShell() {
       return;
     }
 
+    setMeadowPreview(false);
     setBanner(null);
     setConfirmDiscard(false);
     const epoch = ++startEpochRef.current;
@@ -1445,7 +1436,7 @@ export function ClassroomShell() {
         ) : null}
         {sceneHabitat.fullyGrown ? (
           <div className={styles.habitatGrownBadge} role="status">
-            Habitat fully grown
+            All meadow decor unlocked
           </div>
         ) : null}
       </div>
@@ -1645,14 +1636,27 @@ export function ClassroomShell() {
         className={`${styles.chromeLayer} ${idleHidden ? styles.hudHidden : ""}`}
         data-chrome-idle-hidden={idleHidden ? "true" : "false"}
       >
-        <div className={styles.meterDock} aria-label="Relative volume">
+        {meadowPreview ? (
+          <div className={styles.previewBadge} role="status">
+            Meadow preview — open Settings to clear
+          </div>
+        ) : null}
+
+        <div
+          className={styles.meterDock}
+          aria-label={`Room volume ${Math.round(level)}. Goal ${settings.thresholds.partner}.`}
+        >
           <div
             className={`${styles.meter} ${over ? styles.meterOver : ""}`}
-            title="Relative volume (not dB SPL)"
+            title="Keep the bar under the white line"
           >
             <div className={styles.meterFill} style={{ width: `${level}%` }} />
+            <div
+              className={styles.meterGoal}
+              style={{ left: `${settings.thresholds.partner}%` }}
+            />
           </div>
-          <span>{Math.round(level)}</span>
+          <span>{over ? "Loud" : "Calm"}</span>
         </div>
 
         <ClassroomHud
@@ -1736,10 +1740,10 @@ export function ClassroomShell() {
             before starting.
           </p>
           <p>
-            <strong>Noise modes</strong> (Settings → feedback) decide how
-            critters react when the room gets loud: Shy hides them, Sleepy rests
-            them, Gentle just slows them down. Nothing is ever lost — they
-            return when it is quiet again.
+            <strong>Settings</strong> shows a volume bar with a goal line, lets
+            you choose what happens when it gets loud, and has{" "}
+            <strong>Show all animals</strong> to preview a full meadow. Nothing
+            permanent is lost when animals hide — they return when it is quiet.
           </p>
           <p>
             <strong>Reset</strong> clears the current session only. Hatched
@@ -1764,7 +1768,9 @@ export function ClassroomShell() {
       >
         <SettingsPanel
           settings={settings}
+          level={level}
           sessionRunning={sessionActive}
+          meadowPreview={meadowPreview}
           onChange={(patch) => {
             persistSettings(patch);
             if (typeof patch.defaultSfxMuted === "boolean") {
@@ -1783,6 +1789,7 @@ export function ClassroomShell() {
             void runCalibration();
           }}
           onCancelCalibration={cancelCalibration}
+          onToggleMeadowPreview={() => setMeadowPreview((on) => !on)}
         />
       </FloatingPanel>
 

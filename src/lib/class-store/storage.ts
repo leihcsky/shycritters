@@ -755,15 +755,23 @@ export class ClassStore {
     const { progress, result } = applyCompleteHatch(current, input);
     this.replaceProgress(input.classId, progress);
     const persisted = await this.persistProgressAsync(input.classId);
-    if (!persisted.ok) {
+    if (!result.ok) {
       return {
+        ...result,
+        persistOk: persisted.ok,
+        persistError: persisted.ok ? undefined : persisted.error,
+      };
+    }
+    if (!persisted.ok) {
+      // Resident is already in memory — UI can show it; Retry re-persists.
+      return {
+        ...result,
         ok: false,
         error: persisted.error ?? "save failed",
         persistOk: false,
         persistError: persisted.error,
       };
     }
-    if (!result.ok) return result;
     return { ...result, persistOk: true };
   }
 

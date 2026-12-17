@@ -261,7 +261,6 @@ window.meadowLab = (() => {
         true,
       );
     }
-    c.drawImage(art.pond_frog, 0, 155, 269, 41, 1234, 669, 112, 18);
     const queue = herd.map((a) => [
       a.foot,
       () => {
@@ -271,8 +270,8 @@ window.meadowLab = (() => {
       },
     ]);
     for (const [id, x, y, w, lean] of [
-      ["rock", 1010, 623, 343, 0],
-      ["flowers", 906, 623, 100, sway],
+      ["rock", 860, 623, 300, 0],
+      ["flowers", 756, 623, 100, sway],
       ["reeds", 1440, 679, 183, sway],
       ["bush", 130, 790, 375, sway * 0.35],
       ["flowers", 277, 791, 145, -sway],
@@ -285,6 +284,10 @@ window.meadowLab = (() => {
       ["flowers", 1556, 953, 268, -sway],
     ])
       queue.push([y, () => prop(id, x, y, w, lean)]);
+    queue.push([
+      669,
+      () => c.drawImage(art.pond_frog, 0, 155, 269, 41, 1234, 669, 112, 18),
+    ]);
     queue.sort((a, b) => a[0] - b[0]).forEach((entry) => entry[1]());
   }
   function reset(auto) {

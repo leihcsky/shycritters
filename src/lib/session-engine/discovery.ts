@@ -249,6 +249,13 @@ export function tickGameplay(input: {
       break;
     }
 
+    // Never rotate older creatures off — on-screen count only grows.
+    // At the soft cap, wait for the next quiet interval instead of spawning.
+    if (creatures.length >= maxVisible) {
+      nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
+      break;
+    }
+
     const pick =
       eligible[
         hashPick(
@@ -258,8 +265,7 @@ export function tickGameplay(input: {
         )
       ]!;
 
-    const firstSighting = !discoveredIds.includes(pick.id);
-    if (firstSighting) discoveredIds.push(pick.id);
+    if (!discoveredIds.includes(pick.id)) discoveredIds.push(pick.id);
 
     const spawned = spawnCreature({
       def: pick,
@@ -268,33 +274,12 @@ export function tickGameplay(input: {
       primaryMotion: input.motionByCreatureId?.[pick.id],
     });
 
-    if (creatures.length >= maxVisible) {
-      const removed = creatures[0]!;
-      creatures = applyFeedback(
-        [...creatures.slice(1), spawned],
-        input.settings.feedbackMode,
-        false,
-      );
-      events.push({
-        type: "rotated",
-        removedId: removed.creatureId,
-        addedId: pick.id,
-      });
-      if (firstSighting) {
-        events.push({
-          type: "discovered",
-          creatureId: pick.id,
-          instanceId: spawned.instanceId,
-        });
-      }
-    } else {
-      creatures = [...creatures, spawned];
-      events.push({
-        type: "discovered",
-        creatureId: pick.id,
-        instanceId: spawned.instanceId,
-      });
-    }
+    creatures = [...creatures, spawned];
+    events.push({
+      type: "discovered",
+      creatureId: pick.id,
+      instanceId: spawned.instanceId,
+    });
 
     nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
   }
@@ -343,21 +328,8 @@ export function tickGameplay(input: {
       seed: session.seed,
       primaryMotion: input.motionByCreatureId?.[def.id],
     });
-    if (creatures.length >= maxVisible) {
-      const removed = creatures[0]!;
-      creatures = applyFeedback(
-        [...creatures.slice(1), spawned],
-        input.settings.feedbackMode,
-        runtime.currentlyLoud,
-      );
-      events.push({
-        type: "rotated",
-        removedId: removed.creatureId,
-        addedId: def.id,
-      });
-    } else {
-      creatures = [...creatures, spawned];
-    }
+    // Hatch reward always joins the scene; never drop an existing creature.
+    creatures = [...creatures, spawned];
     // Keep hatch reveal separate from discovery events to avoid UI overwrite.
     const idx = events.findIndex(
       (e) => e.type === "hatch-completed" && e.eggId === hatchEvent.eggId,

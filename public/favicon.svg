@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Same mark as HUD /phase-4a4/sprout.svg for tab + crawler icons -->
+  <rect width="120" height="120" rx="24" fill="#1a3326"/>
+  <g transform="translate(6 6) scale(0.9)">
+    <g stroke="#204e40" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#ffca71" d="M28 40Q20 6 32 10Q44 18 46 33M74 33Q87 3 93 12Q98 19 91 42"/>
+      <path fill="#8ec975" d="M60 33Q56 6 81 5Q82 25 60 33M59 31Q36 30 40 12Q56 12 59 31"/>
+      <path fill="#93cf86" d="M60 29Q37 27 26 44L6 39Q5 55 17 62C4 88 22 110 60 110S116 88 103 62Q115 55 114 39L94 44Q83 27 60 29Z"/>
+    </g>
+    <path fill="#ffedbb" d="M21 83C25 65 95 65 99 83Q96 107 60 107T21 83"/>
+    <g fill="#204338">
+      <ellipse cx="36" cy="60" rx="7" ry="9"/><ellipse cx="84" cy="60" rx="7" ry="9"/>
+      <circle cx="52" cy="80" r="2.7"/><circle cx="68" cy="80" r="2.7"/>
+    </g>
+    <path stroke="#204338" stroke-width="4" stroke-linecap="round" d="M49 90Q60 101 71 90"/>
+    <path stroke="#f69970" stroke-width="7" stroke-linecap="round" d="M23 73h7m60 0h7"/>
+    <g fill="#fff"><circle cx="34" cy="57" r="2.5"/><circle cx="82" cy="57" r="2.5"/></g>
+    <path stroke="#dff4aa" stroke-width="6" stroke-linecap="round" d="M53 43h1m9-4h1"/>
+  </g>
+</svg>

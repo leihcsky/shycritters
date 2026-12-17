@@ -941,8 +941,8 @@ function draw() {
   drawActor(animals[0]);
   drawActor(animals[1]);
   resident(15);
-  prop("rock", 1010, 623, 343);
-  prop("flowers", 906, 619, 100, sway);
+  prop("rock", 860, 623, 300);
+  prop("flowers", 756, 619, 100, sway);
   for (let j = 0; j < 3; j++) {
     let u = (t * 0.42 + j * 0.33) % 1;
     ellipse(
