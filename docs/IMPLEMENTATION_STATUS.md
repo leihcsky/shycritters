@@ -1,7 +1,13 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A.3 — visual review build 4** 
+Current phase: **Phase 4A.4 — 18 animal review 1**
+
+V4 was approved as the visual baseline. Open /phase-4a4/ and select 6, 12 or 18 animals. The original /phase-4a3/ route remains unchanged.
+Added twelve transparent WebP illustrations, procedural motion and species-specific hiding. Movement uses bounded paths and neighbour spacing for roaming ground animals. Short overlaps during escape remain possible.
+Chromium (served and offline) passed all three counts, 60 simulated seconds of position checks per count, hide, recovery, interrupted hide, pause and reduced motion. No real microphone, production integration, CI or projector validation in this review.
+
+Previous phase: **Phase 4A.3 — visual review build 4** 
 
 Build 4 refines tree branching and leaf clusters, and scales the mascot to 1.32em. Standalone and offline smoke tests passed.
 
