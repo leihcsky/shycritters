@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Whispering Meadow · ShyCritters</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #173b36;
+      display: grid;
+      place-items: center;
+      height: 100dvh;
+      font: 600 15px system-ui;
+      color: #1a493b;
+    }
+    main {
+      width: min(100vw, 177.778dvh);
+      aspect-ratio: 16/9;
+      position: relative;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    header,
+    nav,
+    aside {
+      position: absolute;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      transition: opacity 0.4s;
+    }
+    header {
+      left: 3%;
+      top: 4%;
+      font: bold clamp(16px, 2vw, 34px) Georgia;
+      letter-spacing: -0.04em;
+      gap: 9px;
+    }
+    svg {
+      width: 1.45em;
+      height: 1.45em;
+      fill: currentColor;
+    }
+    aside {
+      right: 3%;
+      top: 4%;
+    }
+    nav,
+    aside {
+      background: #fffef3ed;
+      padding: 5px;
+      border-radius: 40px;
+      box-shadow: 0 3px 18px #2d50162b;
+    }
+    nav {
+      bottom: 3%;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    button {
+      background: transparent;
+      border: none;
+      border-radius: 40px;
+      font: inherit;
+      font-size: clamp(11px, 1.15vw, 17px);
+      color: inherit;
+      cursor: pointer;
+      padding: 0.72em 1.15em;
+      display: flex;
+      align-items: center;
+      gap: 0.55em;
+    }
+    button:hover {
+      background: #e7ecd6;
+    }
+    button[aria-pressed="true"] {
+      background: #205346;
+      color: white;
+    }
+    button:focus-visible {
+      outline: 3px solid #e89040;
+    }
+    aside button {
+      padding: 0.65em;
+    }
+    nav i {
+      width: 0.65em;
+      height: 0.65em;
+      border-radius: 50%;
+      background: #92cf83;
+    }
+    #noise i {
+      background: #ef946c;
+    }
+    #recover i {
+      background: #85c6eb;
+    }
+    .dim :is(nav, header, aside) {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (max-width: 650px) {
+      nav,
+      aside {
+        gap: 0;
+        padding: 2px;
+      }
+      button {
+        padding: 0.5em 0.7em;
+      }
+      header {
+        font-size: 13px;
+      }
+    }
+  </style>
+  <main>
+    <canvas
+      width="1600"
+      height="900"
+      aria-label="Whispering Meadow with six woodland animals"
+    ></canvas>
+    <header>
+      <svg viewBox="0 0 40 40">
+        <path
+          d="M3 6Q11 5 16 10Q20 9 24 10Q29 5 37 6L34 21Q32 33 20 36Q8 33 6 21Z"
+        />
+        <g fill="#fff9de">
+          <circle cx="14" cy="19" r="4" />
+          <circle cx="26" cy="19" r="4" />
+          <path d="M17 25H23L20 29Z" />
+        </g>
+      </svg>
+      ShyCritters
+    </header>
+    <aside>
+      <button id="pause" aria-label="Pause">Ⅱ</button
+      ><button id="full" aria-label="Fullscreen">⛶</button>
+    </aside>
+    <nav aria-label="Simulated classroom sound">
+      <button id="calm" aria-pressed="true"><i></i>Calm</button>
+      <button id="noise" aria-pressed="false"><i></i>Too loud</button>
+      <button id="recover" aria-pressed="false"><i></i>Recover</button>
+    </nav>
+  </main>
+  <script src="meadow.js"></script>
+</html>

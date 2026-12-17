@@ -1,0 +1,410 @@
+const $ = (s) => document.querySelector(s),
+  canvas = $("canvas"),
+  c = canvas.getContext("2d");
+const art = {},
+  pi = Math.PI,
+  { sin, cos, abs } = Math,
+  clamp = (x) => Math.max(0, Math.min(1, x)),
+  ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+let t = 0,
+  paused = false,
+  mode = "calm",
+  changed = 0,
+  prev = 0;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// World coordinates use feet as origins. Hide targets are behind the next layer.
+const animals = [
+  ["firefly_deer", 415, 532, -160, 0.88, 275, 1.0, 3.35],
+  ["moss_dragon", 784, 576, 1010, 0.75, 185, 0.84, 1.7],
+  ["pond_frog", 1290, 674, 1220, 0.47, 164, 0.25, 0.72],
+  ["leaf_fox", 487, 729, 135, 0.83, 177, 0.61, 2.22],
+  ["cloud_bunny", 964, 792, 1480, 0.64, 185, 0.15, 2.05],
+  ["sky_chirper", 885, 291, 1740, 0.51, 199, 0.35, 2.9],
+].map(([id, x, y, home, k, base, delay, duration], i) => ({
+  id,
+  x,
+  y,
+  home,
+  k,
+  base,
+  delay,
+  duration,
+  i,
+  p: 0,
+  dir: i === 1 || i === 4 ? -1 : 1,
+  step: 0,
+  offset: 0,
+}));
+function ellipse(x, y, w, h, color, stroke = false) {
+  c.beginPath();
+  c.ellipse(x, y, w, h, 0, 0, pi * 2);
+  if (stroke) {
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.stroke();
+  } else {
+    c.fillStyle = color;
+    c.fill();
+  }
+}
+function prop(id, x, y, w, lean = 0) {
+  const im = art[id],
+    h = (w * im.height) / im.width;
+  c.save();
+  c.translate(x, y);
+  c.rotate(lean);
+  c.drawImage(im, -w / 2, -h, w, h);
+  c.restore();
+}
+// Separate moving joints from the painted torso using local clipping paths.
+function part(im, path, x = 0, y = 0, angle = 0, sx = 1, sy = 1) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.scale(sx, sy);
+  c.translate(-x, -y);
+  if (path) c.clip(new Path2D(path));
+  c.drawImage(im, 0, 0);
+  c.restore();
+}
+function limb(x, y, kx, ky, fx, fy, w, color, tip) {
+  c.lineCap = "round";
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(kx, ky);
+  c.stroke();
+  c.lineWidth = w * 0.65;
+  c.beginPath();
+  c.moveTo(kx, ky);
+  c.lineTo(fx, fy);
+  c.stroke();
+  c.lineWidth = w * 0.54;
+  c.strokeStyle = tip;
+  c.beginPath();
+  c.moveTo(fx, fy);
+  c.lineTo(fx + w * 0.37, fy + 1);
+  c.stroke();
+}
+function quadruped(a, im, breath, alert) {
+  const deer = a.i === 0,
+    dragon = a.i === 1;
+  let cycle = a.step * 2 * pi,
+    weight = a.motion;
+  const legs = deer
+    ? [
+        [68, 188],
+        [156, 197],
+        [59, 185],
+        [150, 193],
+      ]
+    : dragon
+      ? [
+          [134, 145],
+          [208, 148],
+          [118, 145],
+          [189, 148],
+        ]
+      : [
+          [134, 133],
+          [223, 126],
+          [116, 133],
+          [205, 128],
+        ];
+  function pair(j) {
+    for (let l = j; l < j + 2; l++) {
+      let [x, y] = legs[l],
+        hind = l % 2 === 0,
+        u = (a.step + (l === 1 || l === 2 ? 0.5 : 0)) % 1;
+      let sweep = (u < 0.5 ? 0.5 - 2 * u : 2 * u - 1.5) * a.stride * weight,
+        lift = Math.max(0, -sin(u * 2 * pi)) * weight;
+      let foot = x + sweep + (hind ? -8 : 5),
+        floor = a.base - 4 - lift * (deer ? 21 : 13);
+      let tint = deer
+        ? ["#b98150", "#dfa763"]
+        : dragon
+          ? ["#818c48", "#a6ae61"]
+          : ["#ad5b2a", "#da7e37"];
+      limb(
+        x,
+        y,
+        (x + foot) / 2 + (hind ? -10 : 3) + lift * 8,
+        (y + floor) / 2,
+        foot,
+        floor,
+        deer ? 13 : 18,
+        tint[j / 2],
+        dragon ? "#757b3d" : "#805331",
+      );
+    }
+  }
+  pair(0);
+  c.save();
+  c.translate(0, -abs(sin(cycle)) * weight * 3 - breath);
+  if (deer) {
+    part(im, "M0 0H260V215L196 214L175 198L159 210L84 203L56 213L0 213Z");
+    for (let n = 0; n < 4; n++)
+      ellipse(
+        117 + n * 26,
+        42 + sin(t + n * 2) * 13,
+        2.4,
+        2.4,
+        "rgba(255,249,169," + (0.55 + 0.4 * sin(3 * t + n)) + ")",
+      );
+  } else if (dragon) {
+    part(
+      im,
+      "M0 95L113 98L166 117L198 73L217 10H320V159L217 159L185 165L158 161L110 162L94 200H0Z",
+    );
+    part(
+      im,
+      "M35 0H183L188 121L109 114L35 97Z",
+      165,
+      111,
+      0.09 * sin(t * 3) + alert * 0.29,
+    );
+  } else {
+    part(
+      im,
+      "M0 60H110L135 99L100 200H0Z",
+      114,
+      110,
+      0.15 * sin(t * 2.4) + 0.13 * alert,
+    );
+    part(im, "M102 0H320V151L230 150L194 141L137 149L100 145Z");
+  }
+  c.restore();
+  pair(2);
+}
+function drawActor(a) {
+  let { i, id, k, base, p } = a,
+    im = art[id],
+    s = t + i * 1.72,
+    alert = a.alert;
+  if (p >= 1) return;
+  let x = a.pos,
+    y = a.y,
+    hop = 0,
+    breath = sin(s * 2.4) * 1.6;
+  if (i === 5) y += 39 * sin(s * 0.88) - p * 128;
+  if (i === 4) {
+    const phase = (a.pos - 964) / 86;
+    const local = phase - Math.floor(phase);
+    const jump = clamp((local - 0.12) / 0.76);
+    x += 86 * (jump - local) * a.motion;
+    hop = 4 * jump * (1 - jump) * 49 * a.motion;
+  }
+  if (i === 2) {
+    hop = sin(pi * clamp(p * 1.55)) * 75;
+    y -= p * 50;
+  }
+  if (i === 1) y += p * 13 + 79 * ease((p - 0.55) / 0.45);
+  if (i === 3 || i === 4) y += p * 20;
+  if (i !== 5 && i !== 2)
+    ellipse(
+      x,
+      y,
+      k * im.width * 0.335 * (1 - hop / 155),
+      k * 9,
+      "rgba(73,79,30," + 0.21 * (1 - p) + ")",
+    );
+  c.save();
+  if (i === 2) {
+    c.beginPath();
+    c.rect(0, 0, 1600, 674 - 50 * p);
+    c.clip();
+  }
+  c.translate(x, y - hop);
+  c.scale(k * a.dir, k);
+  c.translate(-im.width / 2, -base);
+  if (i === 2) {
+    // Leave the sunning rock on the bank when the frog dives.
+    c.translate(0, 109 * p ** 4);
+    part(
+      im,
+      "M0 0H270V154L179 154L170 161H102L80 152H0Z",
+      140,
+      150,
+      0,
+      1 + breath * 0.012,
+      1 + breath * 0.016 + alert * 0.07,
+    );
+  } else if (i === 4) {
+    let stretch = hop / 49;
+    c.translate(126, 185);
+    c.scale(
+      1 + stretch * 0.09,
+      1 - stretch * 0.07 + alert * 0.06 + breath * 0.007,
+    );
+    c.translate(-126, -185);
+    part(im, "M0 89L120 89L155 76L188 68L280 65V230H0Z");
+    part(
+      im,
+      "M60 0H193L184 75L140 87L76 85Z",
+      164,
+      80,
+      0.1 * sin(3 * s) + 0.25 * alert - stretch * 0.23,
+    );
+  } else if (i === 5) {
+    let beat = sin(14 * s) * (0.62 + 0.38 * cos(2 * s));
+    part(im, "M0 134L99 123L132 105L164 70L245 59V235H0Z");
+    part(
+      im,
+      "M0 0H140L144 99L114 127L56 140L0 108Z",
+      125,
+      115,
+      0.56 * beat,
+      1,
+      0.8 + 0.2 * cos(s * 14),
+    );
+  } else {
+    c.translate(0, base);
+    c.scale(1, 1 + alert * 0.035);
+    c.translate(0, -base);
+    quadruped(a, im, breath, alert);
+  }
+  c.restore();
+}
+function update(a, dt) {
+  const noisy = mode === "noise",
+    elapsed = t - changed,
+    i = a.i;
+  const delay = noisy
+    ? a.delay + 0.55
+    : mode === "recover"
+      ? i * 0.46 + 0.23
+      : 0;
+  a.alert = noisy ? ease((elapsed - a.delay) * 5) * (1 - ease(a.p * 3)) : 0;
+  let old = a.pos ?? a.x;
+  if (elapsed > delay) {
+    let speed = noisy ? 1 : 0.82;
+    if (!noisy && a.p > 0.68 && a.p < 0.83) speed = 0.24;
+    a.p = clamp(a.p + (dt * (noisy ? 1 : -1) * speed) / a.duration);
+  }
+  if (!noisy && a.p === 0) {
+    a.clock = (a.clock || 0) + dt;
+    let u = (a.clock / (12 + i) + [0, 0.51, 0, 0.03, 0.02, 0.0][i]) % 1;
+    a.offset =
+      [94, 55, 0, 115, 86, 449][i] *
+      (ease(u * 5) - 2 * ease((u - 0.36) * 3.2) + ease((u - 0.83) * 5.89));
+  }
+  if (i === 5 && !noisy && a.p === 0) a.offset = 449 * sin(a.clock * 0.38);
+  a.pos = (a.x + a.offset) * (1 - a.p) + a.home * a.p;
+  const dx = a.pos - old;
+  if (abs(dx) > 0.002 && i !== 2) a.dir = Math.sign(dx);
+  a.stride = i === 0 ? 77 : i === 1 ? 41 : i === 4 ? 133 : 55;
+  a.step += abs(dx) / (a.k * a.stride * (i === 4 ? 1 : 2));
+  a.motion = clamp(abs(dx) / Math.max(0.001, dt) / 28);
+}
+function draw() {
+  c.drawImage(art.meadow, 0, 0, 1600, 900);
+  const sway = 0.024 * sin(t * 1.4);
+  prop("flowers", 510, 484, 79, sway);
+  prop("flowers", 1513, 546, 111, -sway);
+  drawActor(animals[5]);
+  drawActor(animals[0]);
+  drawActor(animals[1]);
+  prop("rock", 1010, 623, 310);
+  prop("flowers", 906, 619, 100, sway);
+  for (let j = 0; j < 3; j++) {
+    let u = (t * 0.42 + j * 0.33) % 1;
+    ellipse(
+      1210,
+      627,
+      12 + u * 83,
+      3 + u * 10,
+      "rgba(255,255,240," + (1 - u) * (0.34 + animals[2].p * 0.52) + ")",
+      true,
+    );
+  }
+  prop("reeds", 1440, 679, 183, sway);
+  c.drawImage(art.pond_frog, 0, 155, 269, 41, 1227, 669, 126, 20);
+  drawActor(animals[2]);
+  drawActor(animals[3]);
+  prop("bush", 130, 790, 375, sway * 0.35);
+  prop("flowers", 277, 791, 145, -sway);
+  drawActor(animals[4]);
+  prop("bush", 1456, 845, 385, -sway * 0.5);
+  prop("flowers", 1322, 845, 138, sway);
+  prop("flowers", 660, 841, 102, sway);
+  prop("rock", 40, 937, 363);
+  prop("flowers", 198, 937, 217, sway);
+  prop("flowers", 1556, 953, 268, -sway);
+}
+function frame(now) {
+  const dt = Math.min(0.055, (now - prev) / 1000);
+  prev = now;
+  if (!paused && !reduced.matches) {
+    t += dt;
+    animals.forEach((a) => update(a, dt));
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+function setMode(next) {
+  mode = next;
+  changed = t;
+  document
+    .querySelectorAll("nav button")
+    .forEach((b) => b.setAttribute("aria-pressed", b.id === mode));
+  if (reduced.matches) {
+    animals.forEach((a) => {
+      a.p = mode === "noise" ? 1 : 0;
+      update(a, 0);
+    });
+    draw();
+  }
+}
+reduced.addEventListener("change", () => setMode(mode));
+function pause() {
+  paused = !paused;
+  $("#pause").textContent = paused ? "▶" : "Ⅱ";
+  $("#pause").ariaLabel = paused ? "Resume" : "Pause";
+}
+document.querySelectorAll("nav button").forEach(
+  (b) =>
+    (b.onclick = () => {
+      if (paused) pause();
+      setMode(b.id);
+    }),
+);
+$("#pause").onclick = pause;
+$("#full").onclick = () =>
+  document.fullscreenElement
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen?.();
+let timer;
+function wake() {
+  $("main").classList.remove("dim");
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (!paused && !document.querySelector(":focus-visible"))
+      $("main").classList.add("dim");
+  }, 6000);
+}
+for (const e of ["pointermove", "pointerdown", "keydown", "focusin"])
+  document.addEventListener(e, wake);
+document.addEventListener("keydown", (e) => {
+  if (["1", "2", "3"].includes(e.key))
+    document.querySelectorAll("nav button")[+e.key - 1].click();
+});
+Promise.all(
+  [
+    "meadow",
+    "rock",
+    "flowers",
+    "reeds",
+    "bush",
+    ...animals.map((a) => a.id),
+  ].map(async (id) => {
+    let im = (art[id] = new Image());
+    im.src = "art/" + id + ".webp";
+    await im.decode();
+  }),
+).then(() => {
+  animals.forEach((a) => update(a, 0));
+  draw();
+  wake();
+  requestAnimationFrame(frame);
+});

@@ -1,7 +1,16 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A.2（shipped）**
+Current phase: **Phase 4A.3 — visual review build 1** 
+
+Open /phase-4a3/ from the static export or serve public/phase-4a3/ directly.
+This standalone study uses synthetic controls (1 calm, 2 loud, 3 recover).
+No microphone, progress writes or changes to the classroom route.
+The scene combines painted scenery with independently layered cover and procedural character poses based on the six prototype illustrations.
+Chromium smoke checks passed on the standalone files and the embedded offline version (pause, hide, recover, reversal and reduced motion). 
+Pending: art approval, final drawn motion cycles, engine integration, repository CI, real classroom sound and projector testing.
+
+## Phase 4A.2 (shipped)
 
 ## Summary
 
