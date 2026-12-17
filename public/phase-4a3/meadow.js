@@ -215,11 +215,11 @@ function makeGrove() {
   const g = layer.getContext("2d"),
     rand = Math.random;
   for (const [x, y, h, w] of [
-    [310, 432, 44, 1.2],
+    [339, 432, 44, 1.2],
     [588, 416, 29, 0.74],
     [1070, 425, 36, 1.25],
     [1310, 457, 71, 0.76],
-    [1378, 451, 45, 1.15],
+    [1402, 451, 45, 1.15],
     [1532, 420, 28, 0.69],
   ]) {
     g.save();
@@ -229,30 +229,61 @@ function makeGrove() {
     g.beginPath();
     g.ellipse(7, 0, 27, 2.2, 0, 0, pi * 2);
     g.fill();
-    g.strokeStyle = "#937b51";
-    g.lineWidth = 2.4;
-    g.stroke(new Path2D("M0 0L1 -29M0 -10L-12 -26M1 -15L12 -26"));
-    for (let [r, color] of [
-      [18, "#749551"],
-      [13, "#8eb24b"],
-      [9, "#b5ca53"],
-      [5, "#cdd863"],
-    ]) {
-      g.fillStyle = color;
-      for (let j = 0; j < 34; j++) {
-        let a = rand() * 2 * pi,
-          d = rand() ** 0.5;
+    // Tapered trunk, forked boughs and separate sprays of sunlit leaves.
+    const lean = rand() * 5 - 2.5;
+    g.transform(1, 0, lean / 60, 1, 0, 0);
+    g.fillStyle = "#704628";
+    g.fill(new Path2D("M-4 0 Q-1 -1 -2 -14 L0 -34 Q1 -8 2 -3 L4 0Z"));
+    g.lineCap = "round";
+    const fans = [
+      [-26, -29, 10],
+      [25, -30, 11],
+      [-11, -34, 9],
+      [12, -38, 9],
+      [-18, -44, 9],
+      [0, -51, 12],
+      [14, -48, 7],
+    ];
+    for (const fan of fans) {
+      fan[0] += rand() * 4 - 2;
+      fan[1] += rand() * 4 - 2;
+      const [tx, ty, r] = fan;
+      g.strokeStyle = "#694521";
+      g.lineWidth = 1.45;
+      g.beginPath();
+      g.moveTo(0, -12);
+      g.quadraticCurveTo(tx * 0.26, -21, tx, ty);
+      g.stroke();
+      g.lineWidth = 0.82;
+      for (let j of [-1, 1]) {
         g.beginPath();
-        g.ellipse(
-          cos(a) * 19 * d,
-          -48 + r * 0.68 + sin(a) * 14 * d,
-          r * 0.65,
-          r * 0.62,
-          0,
-          0,
-          2 * pi,
-        );
-        g.fill();
+        g.moveTo(tx * 0.595, ty * 0.49 - 10);
+        g.lineTo(tx + j * r * 0.67, ty - 1);
+        g.stroke();
+      }
+    }
+    for (const [tx, ty, r] of fans) {
+      for (const [dy, color] of [
+        [2, "#477520"],
+        [0, "#76a420"],
+        [-2, "#a3c51a"],
+        [-4, "#d3e333"],
+      ]) {
+        g.fillStyle = color;
+        for (let j = 0; j < 24; j++) {
+          const dx = (rand() * 2 - 1) * (1 + dy * 0.055);
+          g.beginPath();
+          g.ellipse(
+            tx + dx * r,
+            ty + dy + dx * dx * 3 - rand() * 3,
+            1.6 + rand() * 1.9,
+            1.2 + rand() * 1.65,
+            rand() * 1.5 - 0.75,
+            0,
+            pi * 2,
+          );
+          g.fill();
+        }
       }
     }
     g.restore();
@@ -476,7 +507,7 @@ function update(a, dt) {
 function draw() {
   c.drawImage(art.meadow, 0, 0, 1600, 900);
   c.save();
-  c.globalAlpha = 0.77;
+  c.globalAlpha = 0.85;
   c.drawImage(grove, 0, 0);
   c.restore();
   const sway = 0.024 * sin(t * 1.4);

@@ -1,7 +1,9 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A.3 — visual review build 3** 
+Current phase: **Phase 4A.3 — visual review build 4** 
+
+Build 4 refines tree branching and leaf clusters, and scales the mascot to 1.32em. Standalone and offline smoke tests passed.
 
 Build 3 adds a session-stable randomized grove, a young dragon mark and timed animal reactions. Scoped to the review route. Chromium interactive and offline checks passed.
 
