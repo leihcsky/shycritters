@@ -45,7 +45,7 @@ describe("CreatureBehaviorEngine", () => {
     engine.configure({ loud: true, feedbackMode: "shy" });
     const states = engine.tick(0.016);
     expect(states.every((s) => s.hidden)).toBe(true);
-    expect(states).toHaveLength(6);
+    expect(states).toHaveLength(roster.length);
 
     engine.configure({ loud: false, feedbackMode: "shy" });
     const recovered = engine.tick(0.016);

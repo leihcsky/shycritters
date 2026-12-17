@@ -47,6 +47,16 @@
   inset: 0;
 }
 
+/* Phase 4A.5 meadow canvas. Bitmap is 1600×900; CSS scales the element. */
+.meadowCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
 .sceneLayer {
   position: absolute;
   inset: 0;

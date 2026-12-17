@@ -128,7 +128,7 @@ export function ClassroomHud({
             className={styles.brandMarkImg}
             role="img"
             aria-label="ShyCritters"
-            style={{ backgroundImage: "url(/brand/logo-mark.svg)" }}
+            style={{ backgroundImage: "url(/phase-4a4/sprout.svg)" }}
           />
           <span className={styles.brandCompactText}>ShyCritters</span>
         </div>

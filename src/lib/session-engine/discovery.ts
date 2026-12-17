@@ -228,57 +228,42 @@ export function tickGameplay(input: {
   const maxVisible = input.maxVisible ?? input.roster.length;
   // Hatch Mode focuses on the egg timer — no ordinary Discovery spawns.
   const discoveryEnabled = session.mode !== "hatch";
+  /** Pond frog / woodpecker — at most one visible instance. */
+  const FIXED_ONCE = new Set(["pond-frog", "woodpecker"]);
 
   while (
     discoveryEnabled &&
     !runtime.currentlyLoud &&
     effectiveQuietSeconds + 1e-9 >= nextDiscoveryAtSeconds
   ) {
-    const remaining = input.roster.filter((c) => !discoveredIds.includes(c.id));
+    // Prefer unknown species for the codex; afterwards allow repeat instances.
+    const unknown = input.roster.filter((c) => !discoveredIds.includes(c.id));
+    const pool = unknown.length > 0 ? unknown : input.roster;
+    const eligible = pool.filter((c) => {
+      if (!FIXED_ONCE.has(c.id)) return true;
+      return !creatures.some((vis) => vis.creatureId === c.id);
+    });
 
-    if (remaining.length === 0) {
-      if (creatures.length === 0 || creatures.length < maxVisible) break;
-      const pick =
-        input.roster[
-          hashPick(session.seed, `rot:${Math.floor(effectiveQuietSeconds)}`, input.roster.length)
-        ]!;
-      if (creatures.every((c) => c.creatureId !== pick.id)) {
-        const removed = creatures[0]!;
-        const spawned = spawnCreature({
-          def: pick,
-          index: discoveredIds.length + creatures.length,
-          seed: session.seed,
-          primaryMotion: input.motionByCreatureId?.[pick.id],
-        });
-        creatures = applyFeedback(
-          [...creatures.slice(1), spawned],
-          input.settings.feedbackMode,
-          false,
-        );
-        events.push({
-          type: "rotated",
-          removedId: removed.creatureId,
-          addedId: pick.id,
-        });
-      }
+    if (eligible.length === 0) {
       nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
       break;
     }
 
     const pick =
-      remaining[
-        hashPick(session.seed, `disc:${discoveredIds.length}`, remaining.length)
+      eligible[
+        hashPick(
+          session.seed,
+          `disc:${discoveredIds.length}:${creatures.length}:${Math.floor(effectiveQuietSeconds)}`,
+          eligible.length,
+        )
       ]!;
 
-    if (discoveredIds.includes(pick.id)) {
-      nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
-      break;
-    }
+    const firstSighting = !discoveredIds.includes(pick.id);
+    if (firstSighting) discoveredIds.push(pick.id);
 
-    discoveredIds.push(pick.id);
     const spawned = spawnCreature({
       def: pick,
-      index: discoveredIds.length - 1,
+      index: discoveredIds.length + creatures.length,
       seed: session.seed,
       primaryMotion: input.motionByCreatureId?.[pick.id],
     });
@@ -295,6 +280,13 @@ export function tickGameplay(input: {
         removedId: removed.creatureId,
         addedId: pick.id,
       });
+      if (firstSighting) {
+        events.push({
+          type: "discovered",
+          creatureId: pick.id,
+          instanceId: spawned.instanceId,
+        });
+      }
     } else {
       creatures = [...creatures, spawned];
       events.push({
@@ -337,12 +329,17 @@ export function tickGameplay(input: {
       discoveredIds.push(def.id);
     }
 
-    const alreadyVisible = creatures.some((c) => c.creatureId === def.id);
-    if (alreadyVisible) continue;
+    // Fixed-habitat species stay unique on screen; others may stack.
+    if (
+      (def.id === "pond-frog" || def.id === "woodpecker") &&
+      creatures.some((c) => c.creatureId === def.id)
+    ) {
+      continue;
+    }
 
     const spawned = spawnCreature({
       def,
-      index: discoveredIds.length - 1,
+      index: discoveredIds.length + creatures.length,
       seed: session.seed,
       primaryMotion: input.motionByCreatureId?.[def.id],
     });

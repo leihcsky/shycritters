@@ -7,6 +7,7 @@ import type { ClassProgress, HabitatProgress } from "@/lib/types/class";
 import type { HabitatResident } from "@/lib/types/creatures";
 import type { EggProgress, SessionCreatureInstance, SessionState } from "@/lib/types/session";
 import { INITIAL_SESSION } from "@/lib/types/session";
+import { MEADOW_CREATURE_IDS } from "@/lib/meadow-engine/species";
 import { migrateClassProgress } from "./progress";
 
 export type Phase4AScenario =
@@ -60,7 +61,8 @@ export function parsePhase4AScenario(
     : null;
 }
 
-const FOREST_CREATURE_IDS = [
+/** Original six — used by the `six` fixture (one of each classic species). */
+const FOREST_SIX_IDS = [
   "leaf-fox",
   "moss-dragon",
   "cloud-bunny",
@@ -68,6 +70,9 @@ const FOREST_CREATURE_IDS = [
   "sky-chirper",
   "firefly-deer",
 ] as const;
+
+/** Density fixtures cycle the full meadow roster. */
+const FOREST_CREATURE_IDS = MEADOW_CREATURE_IDS;
 
 const FOREST_DECOR_IDS = ["rock", "grass", "berry-bush", "termite-mound"];
 
@@ -168,7 +173,7 @@ export function buildPhase4AProgress(
         classId,
         forestHabitat({
           classId,
-          residents: FOREST_CREATURE_IDS.map((id, i) =>
+          residents: FOREST_SIX_IDS.map((id, i) =>
             resident(id, i, `review_egg_six_${i}`),
           ),
           unlockedDecorIds: ["rock", "grass"],

@@ -16,7 +16,6 @@ import {
   FOREST_DECOR_BATCH01,
   FOREST_EGGS_BATCH01,
   getCreatureVisualSync,
-  getForestSceneSync,
 } from "@/lib/assets";
 import {
   ClassStore,
@@ -33,12 +32,7 @@ import {
   type Phase4AScenario,
 } from "@/lib/class-store/visual-review";
 import { listCreatures } from "@/lib/creature-registry";
-import {
-  DEFAULT_MAX_VISIBLE_ACTORS,
-  habitatFullyGrown,
-  layoutUnlockedDecor,
-  type ActorSpawn,
-} from "@/lib/scene-renderer";
+import { habitatFullyGrown } from "@/lib/scene-renderer";
 import {
   createGameplayRuntime,
   createHatchModeEgg,
@@ -62,10 +56,12 @@ import { CodexPanel } from "./CodexPanel";
 import { DevVolumeSimulator } from "./DevVolumeSimulator";
 import { FloatingPanel } from "./FloatingPanel";
 import { HabitatPanel } from "./HabitatPanel";
-import { LivingCreatures } from "./LivingCreatures";
-import { SceneViewport } from "./SceneViewport";
+import { MeadowScene } from "./MeadowScene";
 import { SettingsPanel } from "./SettingsPanel";
 import styles from "./classroom.module.css";
+
+/** On-screen meadow cap — separate from cumulative discovery count. */
+const MEADOW_MAX_VISIBLE = 40;
 
 type PanelId =
   "settings" | "class" | "simulator" | "codex" | "habitat" | "help" | null;
@@ -690,8 +686,6 @@ export function ClassroomShell() {
     bumpProgress,
   ]);
 
-  const scene = getForestSceneSync();
-
   const viewportEgg = useMemo(() => {
     if (!session.egg?.present) return null;
     const sprite = resolveEggSprite(session.egg, FOREST_EGGS_BATCH01);
@@ -714,66 +708,33 @@ export function ClassroomShell() {
     };
   }, [session.egg?.rewardCreatureId]);
 
-  // Soft cap on simulated/drawn actors; density fixtures (?phase4a=dN) raise it.
+  // Soft cap on drawn meadow actors; density fixtures (?phase4a=dN) raise it.
   const maxVisible = useMemo(() => {
     const density = phase4A ? densityCount(phase4A) : null;
-    return density ?? DEFAULT_MAX_VISIBLE_ACTORS;
+    return density ?? MEADOW_MAX_VISIBLE;
   }, [phase4A]);
 
-  // Actor spawns for the behavior engine: every permanent resident (the engine
-  // places them) plus the in-session discovery layer. classListTick /
-  // progressTick are bumped after hydrate, saves and class switches.
-  const actorSpawns = useMemo<ActorSpawn[]>(() => {
+  // Meadow instances: permanent residents + in-session discovery layer.
+  const meadowInstances = useMemo(() => {
     const habitat = store.getHabitat(activeClass.id, "forest");
-    const defs = listCreatures("forest");
-    const defById = new Map(defs.map((d) => [d.id, d]));
-
-    const discovery: ActorSpawn[] = [];
-    for (const instance of session.creatures) {
-      const def = defById.get(instance.creatureId);
-      if (!def) continue;
-      const { sprite } = creatureSprite(instance.creatureId);
-      discovery.push({
-        id: instance.instanceId,
-        creatureId: instance.creatureId,
-        def,
-        x: instance.x,
-        y: instance.y,
-        layer: "discovery",
-        spriteUrl: sprite.url,
-        placeholder: sprite.placeholder,
-      });
-    }
-
-    // Reserve room for discoveries so they are never clipped by the cap.
+    const discovery = session.creatures.map((instance) => ({
+      creatureId: instance.creatureId,
+      instanceId: instance.instanceId,
+    }));
     const residentCap = Math.max(0, maxVisible - discovery.length);
     let residentList = habitat.residents;
     if (residentList.length > residentCap && residentList.length > 0) {
-      // Calm rotation through the roster when residents exceed the cap.
       const offset = rotationMinute % residentList.length;
       residentList = [
         ...residentList.slice(offset),
         ...residentList.slice(0, offset),
       ];
     }
-    const residents: ActorSpawn[] = [];
-    for (const r of residentList) {
-      if (residents.length >= residentCap) break;
-      const def = defById.get(r.creatureId);
-      if (!def) continue;
-      const { sprite } = creatureSprite(r.creatureId);
-      residents.push({
-        id: r.residentId,
-        creatureId: r.creatureId,
-        def,
-        layer: "resident",
-        spriteUrl: sprite.url,
-        placeholder: sprite.placeholder,
-      });
-    }
-
+    const residents = residentList.slice(0, residentCap).map((r) => ({
+      creatureId: r.creatureId,
+      instanceId: r.residentId,
+    }));
     return [...residents, ...discovery];
-    // classListTick / progressTick force a re-read of store progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     store,
@@ -785,34 +746,15 @@ export function ClassroomShell() {
     rotationMinute,
   ]);
 
-  // Permanent habitat decor for the active class (residents are drawn by
-  // LivingCreatures). Re-read after hydrate / saves / class switches.
+  // Habitat growth badge — meadow canvas owns scenery props.
   const sceneHabitat = useMemo(() => {
     const habitat = store.getHabitat(activeClass.id, "forest");
-    const decor = layoutUnlockedDecor(habitat.unlockedDecorIds).flatMap(
-      (placed) => {
-        const manifest = FOREST_DECOR_BATCH01.find((d) => d.id === placed.id);
-        if (!manifest) return [];
-        return [
-          {
-            id: placed.id,
-            url: manifest.asset.url,
-            x: placed.x,
-            y: placed.y,
-            zIndex: placed.zIndex,
-            name: decorLabel(placed.id),
-          },
-        ];
-      },
-    );
     return {
-      decor,
       fullyGrown: habitatFullyGrown(
         habitat.unlockedDecorIds,
         FOREST_DECOR_ORDER,
       ),
     };
-    // classListTick / progressTick force a re-read of store progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, activeClass.id, classListTick, progressTick]);
 
@@ -1381,10 +1323,11 @@ export function ClassroomShell() {
     hydrationStatus === "error" ||
     hydrationStatus === "ephemeral" ||
     persistStatus === "error";
+  const forestRosterSize = listCreatures("forest").length;
   const discoveryLabel =
     session.mode === "hatch"
       ? `Egg ${session.egg?.stagePercent ?? 0}%`
-      : `${session.discoveredIds.length}/6${
+      : `${session.discoveredIds.length}/${forestRosterSize}${
           session.egg?.present ? ` · egg ${session.egg.stagePercent}%` : ""
         }`;
 
@@ -1458,23 +1401,54 @@ export function ClassroomShell() {
         </div>
       ) : null}
 
-      <SceneViewport
-        scene={scene}
-        egg={viewportEgg}
-        decor={sceneHabitat.decor}
-        habitatFullyGrown={sceneHabitat.fullyGrown}
-        reducedMotion={settings.reducedMotion}
-      >
-        <LivingCreatures
-          spawns={actorSpawns}
-          seed={activeClass.id}
-          reducedMotion={settings.reducedMotion}
+      <div className={styles.viewport} aria-label="Whispering meadow scene">
+        <MeadowScene
+          instances={meadowInstances}
           feedbackMode={settings.feedbackMode}
           loud={loudNow}
+          reducedMotion={settings.reducedMotion}
           maxVisible={maxVisible}
           paused={session.phase === "paused"}
         />
-      </SceneViewport>
+        {viewportEgg?.progress.present ? (
+          <div
+            className={[
+              styles.egg,
+              viewportEgg.progress.stagePercent >= 100
+                ? styles.eggStage100
+                : viewportEgg.progress.stagePercent >= 80
+                  ? styles.eggStage80
+                  : viewportEgg.progress.stagePercent >= 50
+                    ? styles.eggStage50
+                    : viewportEgg.progress.stagePercent >= 20
+                      ? styles.eggStage20
+                      : styles.eggStage0,
+              settings.reducedMotion ? styles.eggPaused : "",
+              viewportEgg.progress.completed ? styles.eggHatched : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            style={{ left: "50%", top: "68%" }}
+            aria-label={`Mysterious egg ${viewportEgg.progress.stagePercent}%`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={styles.eggImg}
+              src={viewportEgg.spriteUrl}
+              alt=""
+              draggable={false}
+            />
+            <div className={styles.eggProgress} aria-hidden>
+              {viewportEgg.progress.stagePercent}%
+            </div>
+          </div>
+        ) : null}
+        {sceneHabitat.fullyGrown ? (
+          <div className={styles.habitatGrownBadge} role="status">
+            Habitat fully grown
+          </div>
+        ) : null}
+      </div>
 
       {/* Only surface persistence when something needs attention — never for "saved". */}
       {showPersistChip ? (

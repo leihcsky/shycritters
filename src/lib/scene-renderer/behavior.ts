@@ -620,8 +620,8 @@ export class CreatureBehaviorEngine {
   }
 }
 
-/** Production soft cap — raised from Phase 4A's 8 after density review. */
-export const DEFAULT_MAX_VISIBLE_ACTORS = 16;
+/** Production soft cap for meadow on-screen actors (cumulative discoveries are separate). */
+export const DEFAULT_MAX_VISIBLE_ACTORS = 40;
 
 /** Dev density presets for ?phase4a=dN fixtures */
 export const DENSITY_PRESETS = [5, 10, 20, 40, 60] as const;
