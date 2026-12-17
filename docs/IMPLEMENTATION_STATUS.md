@@ -1,7 +1,9 @@
 # Implementation Status — ShyCritters
 
 Updated: 2026-12-16  
-Current phase: **Phase 4A.4 — 18 animal review 1**
+Current phase: **Phase 4A.4 — 18 animal review 2**
+
+Review 2: four-legged bear patrol, woodpecker side flight, squirrel hops to the left edge, new foreground rock for hedgehog and mushroom, chipmunk refuge at the pond rock. Checked hide endpoints and Chromium served/offline controls at all three densities. Procedural animation and simulated input remain under review.
 
 V4 was approved as the visual baseline. Open /phase-4a4/ and select 6, 12 or 18 animals. The original /phase-4a3/ route remains unchanged.
 Added twelve transparent WebP illustrations, procedural motion and species-specific hiding. Movement uses bounded paths and neighbour spacing for roaming ground animals. Short overlaps during escape remain possible.

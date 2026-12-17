@@ -296,9 +296,9 @@ function rustle(a) {
   return 0.038 * sin(t * 19) * sin(pi * clamp((1 - a.p) / 0.22));
 }
 function peek(a, x, y) {
-  if (mode === "noise" || reduced.matches || a.p <= 0.84 || a.p >= 1) return;
+  if (mode === "noise" || reduced.matches || a.p <= 0.91 || a.p >= 1) return;
   c.save();
-  c.globalAlpha = sin((pi * (1 - a.p)) / 0.16);
+  c.globalAlpha = sin((pi * (1 - a.p)) / 0.09);
   for (let side of [-1, 1]) {
     ellipse(x + side * 7, y, 5, 6, "#fff9da");
     ellipse(x + side * 7 + a.dir * 1.5, y, 2.8, 4, "#294533");
@@ -368,7 +368,7 @@ function drawActor(a) {
     s = t + i * 1.72,
     alert = a.alert;
   if (p >= 1) return;
-  if ((i === 3 || i === 4) && mode !== "noise" && p > 0.84) return;
+
   let x = a.pos,
     y = a.y,
     hop = 0,
@@ -385,7 +385,7 @@ function drawActor(a) {
     hop = sin(pi * clamp(p * 1.55)) * 75;
     y -= p * 50;
   }
-  if (i === 1) y += p * 13 + 79 * ease((p - 0.55) / 0.45);
+  if (i === 1) y += p * 34;
   if (i === 3 || i === 4) y += p * 20;
   if (i !== 5 && i !== 2)
     ellipse(
@@ -409,10 +409,11 @@ function drawActor(a) {
   );
   c.translate(x, y - hop);
   c.scale(k * a.dir, k);
+  if (i === 1) c.scale(1, 1 - 0.34 * ease((p - 0.58) / 0.42));
   c.translate(-im.width / 2, -base);
   if (i === 2) {
     // Leave the sunning rock on the bank when the frog dives.
-    c.translate(0, 109 * p ** 4);
+    c.translate(0, 150 * p ** 4);
     part(
       im,
       "M0 0H270V154L179 154L170 161H102L80 152H0Z",
@@ -475,18 +476,18 @@ function drawActor(a) {
 }
 // Feet, refuge, scale, response timing, roaming radius and visible half-width.
 const residents = [
-  ["forest_bear", 213, 627, 64, 0.66, 232, 1.83, 2.32, 0, 70],
+  ["forest_bear", 206, 623, -115, 0.49, 175, 1.43, 3.0, 113, 81],
   ["moss_moose", 1118, 508, 1740, 0.57, 272, 1.66, 3.25, 83, 68],
   ["woodland_wolf", 1454, 551, 1710, 0.52, 195, 0.93, 1.8, 44, 65],
   ["raccoon", 488, 615, 186, 0.48, 184, 1.36, 2.4, 77, 54],
   ["forest_owl", 255, 225, -105, 0.4, 198, 1.42, 2.78, 103, 47],
   ["butterfly", 1353, 321, 1625, 0.3, 164, 0.04, 1.75, 91, 26],
   ["badger", 1219, 773, 1457, 0.46, 177, 1.18, 1.76, 46, 62],
-  ["squirrel", 341, 810, 129, 0.425, 189, 0.46, 1.45, 0, 41],
-  ["hedgehog", 742, 756, 742, 0.39, 162, 1.53, 1.1, 21, 44],
-  ["chipmunk", 830, 673, 830, 0.4, 170, 0.3, 1.24, 63, 39],
-  ["mushroom_sprite", 496, 816, 496, 0.36, 205, 0.72, 0.91, 0, 34],
-  ["woodpecker", 153, 513, 153, 0.32, 205, 0.23, 1.83, 0, 33],
+  ["squirrel", 341, 810, -80, 0.425, 189, 0.46, 2.1, 0, 41],
+  ["hedgehog", 770, 763, 623, 0.39, 162, 1.53, 2.14, 21, 44],
+  ["chipmunk", 830, 673, 1020, 0.4, 170, 0.3, 1.62, 63, 39],
+  ["mushroom_sprite", 469, 798, 625, 0.36, 205, 0.72, 1.8, 0, 34],
+  ["woodpecker", 153, 513, -73, 0.32, 205, 0.23, 1.83, 0, 33],
 ];
 residents.forEach(
   ([id, x, y, home, k, base, delay, duration, radius, width], n) =>
@@ -616,34 +617,96 @@ function stride(a, im) {
     1 + 0.012 * sin(t * 2 + a.i) + a.alert * 0.045,
   );
 }
+// Each foot stays planted during the support half of its stride.
+function walkBear(a, im) {
+  const amp = a.motion,
+    phase = a.step;
+  const legs = [
+    [0, 57, 22, 175, 0],
+    [57, 133, 92, 170, 0.5],
+    [133, 202, 164, 175, 0.61],
+    [202, 320, 256, 166, 0.11],
+  ];
+  for (const [left, right, foot, bottom, shift] of legs) {
+    const u = (phase + shift) % 1,
+      lift = Math.max(0, -sin(2 * pi * u)) * amp;
+    const dx = (u < 0.5 ? 0.5 - 2 * u : 2 * u - 1.5) * amp * 54;
+    const sy = 1 - (12 * lift) / (bottom - 134);
+    c.save();
+    c.translate(0, 134);
+    c.transform(1, 0, dx / (bottom - 134), sy, 0, 0);
+    c.drawImage(im, left, 132, right - left, 43, left, -2, right - left, 43);
+    c.restore();
+  }
+  c.save();
+  c.translate(0, 134);
+  c.scale(
+    1,
+    1 + 0.011 * sin(t * 2) + 0.02 * amp * cos(phase * 4 * pi) + 0.04 * a.alert,
+  );
+  c.drawImage(im, 0, 0, 320, 135, 0, -134, 320, 135);
+  c.restore();
+}
+// Arc away from the trunk, skim across the meadow edge and brake before gripping bark.
+function flight(a, im) {
+  const p = a.p,
+    rise = ease(p / 0.56),
+    spread = ease(p / 0.16);
+  const x = 151 - 236 * p,
+    y = 485 - 67 * rise + 18 * sin(pi * p * 2) + 7 * spread * sin(p * 11);
+  listen(a, 137, 422);
+  c.save();
+  c.translate(x, y);
+  c.scale(0.32 * a.dir, 0.32);
+  c.rotate(0.8 * spread + 0.11 * sin(p * 9) * spread);
+  c.translate(-71, -117);
+  part(
+    im,
+    "M0 0H138V240H0Z",
+    94,
+    151,
+    (1 - spread) * 0.17 * Math.min(0, sin(t * 17)) * Math.max(0, sin(t * 2)),
+  );
+  if (spread > 0) {
+    c.translate(75, 110);
+    c.rotate(0.75 * spread + 1.06 * sin(t * 21) * spread);
+    c.scale(1, 1 + 0.35 * spread);
+    c.fillStyle = "#524940";
+    c.fill(
+      new Path2D(
+        "M0 0 Q-30 -24 -101 28 Q-93 32 -80 29 Q-85 37 -74 35 Q-24 34 0 0",
+      ),
+    );
+    c.strokeStyle = "#8a7d69";
+    c.lineWidth = 3;
+    c.stroke(new Path2D("M-18 6 L-75 22 M-24 12 L-62 25"));
+  }
+  c.restore();
+}
+
 function resident(n) {
   if (n >= count) return;
   const a = animals[n],
     { id, k, p, dir, base } = a,
-    im = art[id],
+    im = n === 6 ? art.bear_walk : art[id],
     s = a.clock + n;
   let x = a.pos,
     y = a.y,
     angle = 0,
     sy = 1 + 0.015 * sin(s * 2) + a.alert * 0.05;
-  if (n === 17) {
-    x -= 148 * p;
-    y -= 605 * p * p;
-  }
   if (p >= 1) return;
-  if (n === 10) y += 29 * sin(s * 1.24) - p * 161;
+  if (n === 17) return flight(a, im);
+  if (n === 10) y += 29 * sin(s * 1.24) - p * 62;
   if (n === 11) y += 31 * sin(s * 2) + 13 * sin(s * 4.1) - p * 195;
   if (n === 9) {
     y += 132 * p * p;
     if (p > 0.35) x += 70 * sin(pi * clamp((p - 0.35) / 0.65));
   }
   if (n === 12) y += 34 * p;
-  if (n === 13) y += -abs(sin(p * pi * 3)) * 42 - 75 * p;
-  if (n === 6) {
-    angle = 0.035 * sin(s * 2) - p * 0.17;
-    y += 126 * ease(p);
-    sy -= 0.38 * ease(p);
-  }
+  if (n === 13) y -= abs(sin(p * pi * 6)) * 25;
+  if (n === 14) y += p * 21;
+  if (n === 15) y -= p * 74;
+  if (n === 16) y -= p * 2 + abs(sin(p * pi * 4)) * 15;
   if (!p && !a.motion && !a.alert) {
     // Different rest poses between patrols.
     const pulse = Math.max(0, sin(s * 1.46)) ** 3;
@@ -673,24 +736,9 @@ function resident(n) {
     );
   listen(a, x, y - (base - 32) * k - 34);
   c.save();
-  if (n === 13) c.globalAlpha = 1 - ease((p - 0.75) / 0.25);
-  if (n === 15 || n === 16) {
-    c.beginPath();
-    c.rect(0, 0, 1600, a.y);
-    c.clip();
-    y += p * (im.height * k + 8);
-  }
   c.translate(x, y);
   c.scale(dir * k, k);
   c.rotate(angle);
-  if (n === 14) {
-    let roll = ease(p * 1.5);
-    c.translate(0, -61 * roll);
-    c.rotate(roll * pi * 1.7);
-    c.scale(1 - 0.43 * roll, 1);
-    c.translate(0, 61 * roll);
-    c.globalAlpha = 1 - ease((p - 0.7) / 0.3);
-  }
   c.scale(1, sy);
   c.translate(-im.width / 2, -base);
   switch (n) {
@@ -718,17 +766,8 @@ function resident(n) {
       part(im, "M0 120H245V240H0Z");
       part(im, "M0 0H245V134H0Z", 122, 120, 0.065 * sin(s * 2.2));
       break;
-    case 17:
-      part(
-        im,
-        "M0 0H138V240H0Z",
-        94,
-        151,
-        p ? -0.45 : 0.17 * Math.min(0, sin(t * 17)) * Math.max(0, sin(t * 2)),
-      );
-      break;
     case 6:
-      part(im, null, 145, 225, 0.02 * sin(s));
+      walkBear(a, im);
       break;
     default:
       part(im, null, im.width / 2, base, 0.045 * sin(s * 3) - a.motion * 0.07);
@@ -749,7 +788,13 @@ function update(a, dt) {
   let old = a.pos ?? a.x;
   if (elapsed > delay) {
     let speed = noisy ? 1 : 0.82;
-    if (!noisy && a.p > 0.68 && a.p < 0.83) speed = 0.24;
+    if (
+      !noisy &&
+      [1, 3, 4, 9, 12, 14, 15, 16].includes(i) &&
+      a.p > 0.68 &&
+      a.p < 0.83
+    )
+      speed = 0.24;
     a.p = clamp(a.p + (dt * (noisy ? 1 : -1) * speed) / a.duration);
   }
   if (!noisy && a.p === 0) {
@@ -765,22 +810,23 @@ function update(a, dt) {
   if (i === 5 && !noisy && a.p === 0) a.offset = 449 * sin(a.clock * 0.38);
   a.pos = (a.x + a.offset) * (1 - a.p) + a.home * a.p;
   const dx = a.pos - old;
-  if (abs(dx) > 0.002 && ![2, 6, 10, 13, 16, 17].includes(i))
-    a.dir = Math.sign(dx);
+  if (abs(dx) > 0.002 && ![2, 10, 16].includes(i)) a.dir = Math.sign(dx);
   a.stride =
-    i === 7
-      ? 41
-      : i === 14
-        ? 17
-        : i >= 8
-          ? 24
-          : i === 0
-            ? 77
-            : i === 1
-              ? 41
-              : i === 4
-                ? 133
-                : 55;
+    i === 6
+      ? 54
+      : i === 7
+        ? 41
+        : i === 14
+          ? 17
+          : i >= 8
+            ? 24
+            : i === 0
+              ? 77
+              : i === 1
+                ? 41
+                : i === 4
+                  ? 133
+                  : 55;
   a.step += abs(dx) / (a.k * a.stride * (i === 4 ? 1 : 2));
   a.motion = clamp(abs(dx) / Math.max(0.001, dt) / 28);
 }
@@ -801,7 +847,8 @@ function draw() {
   resident(8);
   drawActor(animals[0]);
   drawActor(animals[1]);
-  prop("rock", 1010, 623, 310);
+  resident(15);
+  prop("rock", 1010, 623, 343);
   prop("flowers", 906, 619, 100, sway);
   for (let j = 0; j < 3; j++) {
     let u = (t * 0.42 + j * 0.33) % 1;
@@ -819,7 +866,7 @@ function draw() {
   drawActor(animals[2]);
   resident(6);
   resident(9);
-  resident(15);
+
   resident(13);
   drawActor(animals[3]);
   prop("bush", 130, 790, 375, sway * 0.35 + rustle(animals[3]));
@@ -827,6 +874,7 @@ function draw() {
   prop("flowers", 277, 791, 145, -sway);
   resident(14);
   resident(16);
+  if (count === 18) prop("rock", 625, 810, 278);
   resident(12);
   drawActor(animals[4]);
   prop("bush", 1480, 845, 348, -sway * 0.5 + rustle(animals[4]));
@@ -896,6 +944,7 @@ document.addEventListener("keydown", (e) => {
 });
 Promise.all(
   [
+    "bear_walk",
     "meadow",
     "rock",
     "flowers",
