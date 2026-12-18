@@ -5,6 +5,7 @@ import {
 } from "./forest-eighteen";
 
 export * from "./forest-eighteen";
+export * from "./rarity";
 /** @deprecated Prefer FOREST_EIGHTEEN; kept for older imports. */
 export { FOREST_EIGHTEEN as FOREST_SIX } from "./forest-eighteen";
 

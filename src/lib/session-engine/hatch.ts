@@ -1,4 +1,10 @@
 import type { CreatureDefinition } from "@/lib/types/creatures";
+import {
+  HATCH_RARITY_WEIGHTS,
+  hatchForceRarities,
+  pickCreatureByRarity,
+  rarityForCreature,
+} from "@/lib/creature-registry/rarity";
 import type { AppSettings } from "@/lib/types/settings";
 import type {
   EggProgress,
@@ -53,8 +59,28 @@ export function pickEggVariant(seed: string, eggId: string): EggVariant {
   return VARIANTS[hashPick(seed, `egg-var:${eggId}`, VARIANTS.length)]!;
 }
 
+function hatchPityFromHistory(hatchedCreatureIds: string[]): {
+  hatchesSinceRare: number;
+  hatchesSinceLegendary: number;
+} {
+  let hatchesSinceRare = 0;
+  let hatchesSinceLegendary = 0;
+  for (let i = hatchedCreatureIds.length - 1; i >= 0; i--) {
+    const rarity = rarityForCreature(hatchedCreatureIds[i]!);
+    if (rarity === "legendary") break;
+    hatchesSinceLegendary += 1;
+    if (rarity === "rare") {
+      hatchesSinceRare = 0;
+      break;
+    }
+    hatchesSinceRare += 1;
+  }
+  return { hatchesSinceRare, hatchesSinceLegendary };
+}
+
 /**
- * Prefer creatures not yet in class history or this session.
+ * Weighted hatch pool (independent from discovery). Unseen species are
+ * more likely inside their tier, but the whole roster stays eligible.
  * Reward is locked at egg creation — never re-roll for an existing eggId.
  */
 export function pickHatchReward(input: {
@@ -65,15 +91,25 @@ export function pickHatchReward(input: {
   discoveredIds: string[];
   /** Class-level codex / prior hatches */
   classKnownIds?: string[];
+  /** Prior hatch creature ids, oldest first — used for pity */
+  hatchedCreatureIds?: string[];
 }): string {
-  const known = new Set([
+  if (input.roster.length === 0) return "leaf-fox";
+  const known = [
     ...(input.classKnownIds ?? []),
     ...input.discoveredIds,
-  ]);
-  const unseen = input.roster.filter((c) => !known.has(c.id));
-  const pool = unseen.length > 0 ? unseen : input.roster;
-  if (pool.length === 0) return "leaf-fox";
-  return pool[hashPick(input.seed, `egg-reward:${input.eggId}`, pool.length)]!.id;
+  ];
+  const pity = hatchPityFromHistory(input.hatchedCreatureIds ?? []);
+  return (
+    pickCreatureByRarity({
+      seed: input.seed,
+      salt: `egg-reward:${input.eggId}`,
+      roster: input.roster,
+      weights: HATCH_RARITY_WEIGHTS,
+      classKnownIds: known,
+      forceRarities: hatchForceRarities(pity),
+    }) ?? "leaf-fox"
+  );
 }
 
 export function createHatchModeEgg(input: {
@@ -82,6 +118,7 @@ export function createHatchModeEgg(input: {
   roster: CreatureDefinition[];
   discoveredIds: string[];
   classKnownIds?: string[];
+  hatchedCreatureIds?: string[];
   eggId?: string;
 }): EggProgress {
   const eggId = input.eggId ?? `egg_${input.seed}_hatch`;
@@ -100,6 +137,7 @@ export function createHatchModeEgg(input: {
       roster: input.roster,
       discoveredIds: input.discoveredIds,
       classKnownIds: input.classKnownIds,
+      hatchedCreatureIds: input.hatchedCreatureIds,
     }),
     revealState: "none",
     completed: false,
@@ -112,6 +150,7 @@ export function createFusionEgg(input: {
   roster: CreatureDefinition[];
   discoveredIds: string[];
   classKnownIds?: string[];
+  hatchedCreatureIds?: string[];
   eggId?: string;
 }): EggProgress {
   const eggId = input.eggId ?? `egg_${input.seed}_fusion`;
@@ -130,6 +169,7 @@ export function createFusionEgg(input: {
       roster: input.roster,
       discoveredIds: input.discoveredIds,
       classKnownIds: input.classKnownIds,
+      hatchedCreatureIds: input.hatchedCreatureIds,
     }),
     revealState: "none",
     completed: false,
@@ -143,6 +183,7 @@ export function initialEggForStart(input: {
   roster: CreatureDefinition[];
   discoveredIds?: string[];
   classKnownIds?: string[];
+  hatchedCreatureIds?: string[];
   pending?: EggProgress | null;
 }): EggProgress | null {
   // Continue: never re-roll reward / variant / targets.
@@ -161,6 +202,7 @@ export function initialEggForStart(input: {
       roster: input.roster,
       discoveredIds: input.discoveredIds ?? [],
       classKnownIds: input.classKnownIds,
+      hatchedCreatureIds: input.hatchedCreatureIds,
     });
   }
   return null;
@@ -180,6 +222,7 @@ export function advanceEgg(input: {
   accrueSeconds: number;
   roster: CreatureDefinition[];
   classKnownIds?: string[];
+  hatchedCreatureIds?: string[];
 }): { egg: EggProgress | null; events: HatchGameplayEvent[] } {
   const events: HatchGameplayEvent[] = [];
   let egg = input.session.egg;
@@ -202,6 +245,7 @@ export function advanceEgg(input: {
         roster: input.roster,
         discoveredIds: input.session.discoveredIds,
         classKnownIds: input.classKnownIds,
+        hatchedCreatureIds: input.hatchedCreatureIds,
       });
       events.push({ type: "egg-appeared", eggId: egg.eggId });
       return { egg, events };

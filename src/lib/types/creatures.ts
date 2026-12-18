@@ -51,9 +51,14 @@ export interface CreatureDefinition {
 
 export interface DiscoveredCreature {
   creatureId: string;
+  /** First discovery timestamp — never overwritten by later repeats. */
   discoveredAt: string;
+  /** First discovery source — later hatches do not rewrite this. */
   source: CreatureSource;
   sessionSeed: string;
+  /** Sightings + hatch completions for this species. Missing on legacy saves (= 1). */
+  count?: number;
+  lastDiscoveredAt?: string;
 }
 
 export interface HabitatResident {

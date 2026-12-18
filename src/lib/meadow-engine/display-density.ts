@@ -18,3 +18,22 @@ export function meadowMaxVisibleForFrame(
   if (short < 700 || area < 900_000) return Math.min(hardCap, 22);
   return hardCap;
 }
+
+/**
+ * Runtime draw-cap adjustment. Discovery totals are independent: a lower cap
+ * only hides older meadow actors. Newest rewards stay on stage.
+ */
+export function nextAdaptiveDrawCap(input: {
+  current: number;
+  target: number;
+  fps: number;
+  minCap?: number;
+}): number {
+  const minCap = Math.max(1, input.minCap ?? 8);
+  const target = Math.max(minCap, Math.floor(input.target));
+  const current = Math.min(target, Math.max(minCap, Math.floor(input.current)));
+  if (!Number.isFinite(input.fps) || input.fps <= 0) return current;
+  if (input.fps < 24) return Math.max(minCap, current - 4);
+  if (input.fps >= 48 && current < target) return Math.min(target, current + 2);
+  return current;
+}

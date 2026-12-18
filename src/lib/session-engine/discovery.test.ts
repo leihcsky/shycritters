@@ -212,9 +212,47 @@ describe("discovery gameplay", () => {
 
   it("assigns distinct motion types across forest six", () => {
     const { session } = runSeconds(15 + 120 * 5 + 1, { smoothed: 30 });
-    expect(session.discoveredIds.length).toBe(6);
+    expect(session.creatures).toHaveLength(6);
+    expect(session.discoveryCount).toBe(6);
+    expect(session.discoveredIds.length).toBeGreaterThan(0);
+    expect(session.discoveredIds.length).toBeLessThanOrEqual(6);
     const motions = new Set(session.creatures.map((c) => c.motion));
     expect(motions.size).toBeGreaterThan(1);
+  });
+
+  it("keeps discovering after the draw cap and allows repeats", () => {
+    let session = createSession({
+      phase: "running",
+      runningSubstate: "quiet",
+      seed: "cap-repeats",
+      nextDiscoveryAtSeconds: 15,
+    });
+    let runtime = createGameplayRuntime();
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      discovery: { firstAppearSeconds: 15, subsequentAppearSeconds: 2 },
+    };
+    for (let i = 0; i < 400; i++) {
+      const result = tickGameplay({
+        session,
+        settings,
+        smoothed: 30,
+        nowMonoMs: i * 100,
+        runtime,
+        roster: listCreatures("forest").filter((c) =>
+          ["cloud-bunny", "squirrel"].includes(c.id),
+        ),
+        audioValid: true,
+        maxVisible: 6,
+      });
+      session = result.session;
+      runtime = result.runtime;
+    }
+    expect(session.creatures.length).toBeGreaterThan(6);
+    expect(session.discoveryCount).toBe(session.creatures.length);
+    expect(session.discoveredIds.length).toBeLessThanOrEqual(2);
+    const ids = session.creatures.map((c) => c.creatureId);
+    expect(new Set(ids).size).toBeLessThan(ids.length);
   });
 
   it("does not block discovery when sfx is muted", () => {

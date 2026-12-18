@@ -2,8 +2,12 @@ export {
   MEADOW_VIEW_HEIGHT,
   MEADOW_VIEW_WIDTH,
   createMeadowEngine,
+  latestVisibleMeadowInstances,
 } from "./runtime";
-export { meadowMaxVisibleForFrame } from "./display-density";
+export {
+  meadowMaxVisibleForFrame,
+  nextAdaptiveDrawCap,
+} from "./display-density";
 export type {
   MeadowEngine,
   MeadowEngineOptions,

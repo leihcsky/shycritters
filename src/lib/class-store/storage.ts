@@ -12,6 +12,7 @@ import type { EggProgress, SessionMode } from "@/lib/types/session";
 import type { DiscoveredCreature } from "@/lib/types/creatures";
 import {
   applyCompleteHatch,
+  applyDiscoverySighting,
   applyHabitatGrowth,
   buildPendingEggSave,
   bumpRevision,
@@ -670,6 +671,10 @@ export class ClassStore {
     return migrateClassProgress(classId, existing);
   }
 
+  hatchedCreatureIds(classId: string): string[] {
+    return this.getProgress(classId).hatches.map((h) => h.creatureId);
+  }
+
   knownCreatureIds(classId: string): string[] {
     return classKnownCreatureIds(this.getProgress(classId));
   }
@@ -731,14 +736,11 @@ export class ClassStore {
     entry: DiscoveredCreature,
   ): Promise<{ ok: boolean; error?: string }> {
     const current = this.getProgress(classId);
-    if (current.discoveries.some((d) => d.creatureId === entry.creatureId)) {
-      return { ok: true };
-    }
     this.replaceProgress(
       classId,
       bumpRevision({
         ...current,
-        discoveries: [...current.discoveries, entry],
+        discoveries: applyDiscoverySighting(current.discoveries, entry),
       }),
     );
     return this.persistProgressAsync(classId);

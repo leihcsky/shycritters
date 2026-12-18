@@ -1,5 +1,6 @@
 import type { CreatureDefinition } from "@/lib/types";
 import { MEADOW_SPECIES } from "@/lib/meadow-engine/species";
+import { RARITY_LABEL, rarityForCreature } from "./rarity";
 
 /**
  * Forest roster — Phase 4A.5 meadow (18 creatures).
@@ -94,6 +95,7 @@ export const FOREST_EIGHTEEN: CreatureDefinition[] = MEADOW_SPECIES.map(
       habitat: "forest" as const,
       activityZone: species.activityZone,
       visualId: species.artId,
+      rarityLabel: RARITY_LABEL[rarityForCreature(species.creatureId)],
       sizeCategory: motion.sizeCategory,
       baseScale: SCALE_OVERRIDES[species.creatureId] ?? motion.baseScale,
       movementType: motion.movementType,

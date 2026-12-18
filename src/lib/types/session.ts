@@ -74,6 +74,14 @@ export interface SessionState {
   nextDiscoveryAtSeconds: number;
   /** Ordered unique discoveries this session (idempotent ids) */
   discoveredIds: string[];
+  /** Total discovery spawns this session, including repeats. */
+  discoveryCount: number;
+  /** Recent spawned species ids — diversity down-weight. */
+  recentSpeciesIds: string[];
+  /** Finds since last rare-or-better (session pity). */
+  pitySinceRare: number;
+  /** Finds since last legendary (session pity). */
+  pitySinceLegendary: number;
   creatures: SessionCreatureInstance[];
   egg: EggProgress | null;
   /**
@@ -97,6 +105,10 @@ export const INITIAL_SESSION: SessionState = {
   effectiveQuietSeconds: 0,
   nextDiscoveryAtSeconds: 15,
   discoveredIds: [],
+  discoveryCount: 0,
+  recentSpeciesIds: [],
+  pitySinceRare: 0,
+  pitySinceLegendary: 0,
   creatures: [],
   egg: null,
   sfxMuted: true,

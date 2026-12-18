@@ -29,8 +29,10 @@ describe("phase 4A visual review fixtures", () => {
     expect(parsePhase4AScenario("six")).toBe("six");
     expect(parsePhase4AScenario("d5")).toBe("d5");
     expect(parsePhase4AScenario("d60")).toBe("d60");
+    expect(parsePhase4AScenario("d150")).toBe("d150");
     expect(parsePhase4AScenario("d7")).toBeNull();
     expect(densityCount("d40")).toBe(40);
+    expect(densityCount("d150")).toBe(150);
     expect(densityCount("six")).toBeNull();
     expect(densityCount("many")).toBeNull();
   });
@@ -39,7 +41,17 @@ describe("phase 4A visual review fixtures", () => {
     const six = buildPhase4AProgress("six").habitats[0]?.residents ?? [];
     expect(six).toHaveLength(6);
     expect(new Set(six.map((r) => r.creatureId)).size).toBe(6);
-    for (const scenario of ["d5", "d10", "d20", "d40", "d60"] as const) {
+    for (const scenario of [
+      "d5",
+      "d10",
+      "d20",
+      "d40",
+      "d50",
+      "d60",
+      "d80",
+      "d100",
+      "d150",
+    ] as const) {
       expect(buildPhase4AProgress(scenario).habitats[0]?.residents).toHaveLength(
         densityCount(scenario)!,
       );
@@ -47,7 +59,8 @@ describe("phase 4A visual review fixtures", () => {
     const session = buildPhase4ASession("d20").session;
     expect(session.phase).toBe("running");
     expect(session.runningSubstate).toBe("quiet");
-    expect(session.creatures).toHaveLength(0);
+    expect(session.creatures).toHaveLength(20);
+    expect(session.discoveryCount).toBe(20);
   });
 
   it("builds hatch reveal and noise session overlays", () => {

@@ -41,7 +41,11 @@ describe("progress migration", () => {
       ],
       habitats: [],
     });
-    expect(migrated.version).toBe(3);
+    expect(migrated.version).toBe(4);
+    expect(migrated.discoveries[0]?.count).toBe(1);
+    expect(migrated.discoveries[0]?.discoveredAt).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
     expect(migrated.hatches).toEqual([]);
     expect(migrated.pendingEgg).toBeNull();
     expect(migrated.discoveries).toHaveLength(1);
@@ -394,5 +398,84 @@ describe("ClassStore hatch persistence", () => {
     expect(classKnownCreatureIds(store.getProgress("default")).sort()).toEqual(
       [...known].sort(),
     );
+  });
+
+  it("increments repeat discovery counts without rewriting first-find fields", async () => {
+    const store = new ClassStore();
+    store.setStorageForTests(memoryStorage().fakeStorage);
+    await store.recordDiscovery("default", {
+      creatureId: "leaf-fox",
+      discoveredAt: "2026-01-01T00:00:00.000Z",
+      source: "discovery",
+      sessionSeed: "a",
+    });
+    await store.recordDiscovery("default", {
+      creatureId: "leaf-fox",
+      discoveredAt: "2026-01-04T00:00:00.000Z",
+      source: "discovery",
+      sessionSeed: "b",
+    });
+    const row = store.getProgress("default").discoveries[0];
+    expect(row?.count).toBe(2);
+    expect(row?.discoveredAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(row?.source).toBe("discovery");
+    expect(row?.sessionSeed).toBe("a");
+    expect(row?.lastDiscoveredAt).toBe("2026-01-04T00:00:00.000Z");
+  });
+
+  it("does not double-count an idempotent hatch replay", () => {
+    const progress = migrateClassProgress("default", {
+      discoveries: [
+        {
+          creatureId: "leaf-fox",
+          discoveredAt: "2026-01-01T00:00:00.000Z",
+          source: "discovery",
+          sessionSeed: "s1",
+          count: 1,
+        },
+      ],
+    });
+    const egg = sampleEgg({ completed: true, stagePercent: 100 });
+    const first = applyCompleteHatch(progress, {
+      egg,
+      sceneId: "forest",
+      sessionSeed: "s",
+      completedAt: "2026-01-02T00:00:00.000Z",
+    });
+    expect(first.progress.discoveries[0]?.count).toBe(2);
+    expect(first.progress.discoveries[0]?.source).toBe("discovery");
+    const second = applyCompleteHatch(first.progress, {
+      egg,
+      sceneId: "forest",
+      sessionSeed: "s",
+    });
+    expect(second.result.ok).toBe(true);
+    if (!second.result.ok) throw new Error("expected ok");
+    expect(second.result.alreadyCompleted).toBe(true);
+    expect(second.progress.discoveries[0]?.count).toBe(2);
+    expect(second.progress.hatches).toHaveLength(1);
+    expect(
+      second.progress.habitats.find((h) => h.sceneId === "forest")?.residents,
+    ).toHaveLength(1);
+  });
+
+  it("keeps a locked pending-egg reward across migration", () => {
+    const migrated = migrateClassProgress("default", {
+      version: 3,
+      discoveries: [],
+      hatches: [],
+      habitats: [],
+      pendingEgg: {
+        version: 1,
+        classId: "default",
+        sceneId: "forest",
+        sessionSeed: "seed-a",
+        mode: "hatch",
+        savedAt: "2026-01-01T00:00:00.000Z",
+        egg: sampleEgg({ rewardCreatureId: "moss-dragon" }),
+      },
+    });
+    expect(migrated.pendingEgg?.egg.rewardCreatureId).toBe("moss-dragon");
+    expect(migrated.version).toBe(4);
   });
 });

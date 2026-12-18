@@ -46,6 +46,8 @@ export interface MeadowStats {
   visible: number;
   /** Actors created since start(), including ones that have already left. */
   totalSpawned: number;
+  /** Rolling paint FPS over the last ~1s window. */
+  fps: number;
 }
 
 export interface MeadowEngine {
@@ -227,6 +229,26 @@ function normalizeMax(max: number | undefined): number {
   return Math.max(0, Math.floor(max));
 }
 
+/**
+ * Draw-cap helper: keep the newest unique instances so hatch/discovery
+ * rewards stay on stage. Session lists and resident data are not mutated.
+ */
+export function latestVisibleMeadowInstances<T extends { instanceId: string }>(
+  instances: readonly T[],
+  maxVisible: number,
+): T[] {
+  const seen = new Set<string>();
+  const incoming: T[] = [];
+  for (const inst of instances) {
+    if (seen.has(inst.instanceId)) continue;
+    seen.add(inst.instanceId);
+    incoming.push(inst);
+  }
+  const cap = Math.max(0, Math.floor(maxVisible));
+  const start = Math.max(0, incoming.length - cap);
+  return incoming.slice(start);
+}
+
 function isAirSpecies(index: number): boolean {
   return index === 5 || index === 10 || index === 11;
 }
@@ -395,6 +417,9 @@ export function createMeadowEngine(
   let grove: HTMLCanvasElement | null = null;
   let raf = 0;
   let stopped = true;
+  let fps = 0;
+  let fpsFrames = 0;
+  let fpsWindowStart = 0;
   let startToken = 0;
   let loadPromise: Promise<void> | null = null;
   let dirty = true;
@@ -1444,6 +1469,13 @@ export function createMeadowEngine(
       raf = 0;
       return;
     }
+    if (!fpsWindowStart) fpsWindowStart = now;
+    fpsFrames += 1;
+    if (now - fpsWindowStart >= 1000) {
+      fps = (fpsFrames * 1000) / (now - fpsWindowStart);
+      fpsFrames = 0;
+      fpsWindowStart = now;
+    }
     const dt = prev ? Math.min(0.055, (now - prev) / 1000) : 0.016;
     prev = now;
     if (!reduced) {
@@ -1625,14 +1657,14 @@ export function createMeadowEngine(
   }
 
   function syncInstances(instances: readonly MeadowInstance[]): void {
-    const prelim: MeadowInstance[] = [];
-    const seen = new Set<string>();
+    const valid: MeadowInstance[] = [];
     for (const inst of instances) {
-      if (prelim.length >= maxVisible) break;
-      if (!validInstance(inst) || seen.has(inst.instanceId)) continue;
-      seen.add(inst.instanceId);
-      prelim.push(inst);
+      if (!validInstance(inst)) continue;
+      valid.push(inst);
     }
+    // Keep the newest instances when over the draw cap so discovery/hatch
+    // rewards stay visible without deleting session or resident data.
+    const prelim = latestVisibleMeadowInstances(valid, maxVisible);
     // Frog and woodpecker stay on one fixed habitat each. Keep an actor already
     // on stage when the list names more than one of that species.
     const onStage = new Set(herd.filter((a) => !a.leaving).map((a) => a.instanceId));
@@ -1676,6 +1708,7 @@ export function createMeadowEngine(
     return {
       visible: herd.reduce((n, a) => n + (a.leaving ? 0 : 1), 0),
       totalSpawned,
+      fps,
     };
   }
 

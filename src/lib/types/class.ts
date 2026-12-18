@@ -51,7 +51,7 @@ export interface PendingEggSave {
 }
 
 export interface ClassProgress {
-  /** 1 = Phase 2 pending; 2 = + hatches; 3 = habitat residents/growth fields */
+  /** 1 = Phase 2 pending; 2 = + hatches; 3 = habitat; 4 = discovery counts */
   version: number;
   classId: string;
   discoveries: DiscoveredCreature[];
@@ -70,7 +70,7 @@ export interface ClassProgress {
 export const DEFAULT_CLASS_ID = "default";
 export const DEFAULT_CLASS_NAME = "My Class";
 export const SUGGESTED_CLASS_LIMIT = 10;
-export const CLASS_PROGRESS_VERSION = 3;
+export const CLASS_PROGRESS_VERSION = 4;
 export const PENDING_EGG_VERSION = 1;
 /** Seconds of effective quiet per decor unlock (PRD: 10 minutes) */
 export const HABITAT_DECOR_INTERVAL_SECONDS = 600;

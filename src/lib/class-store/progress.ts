@@ -32,7 +32,13 @@ export function migrateClassProgress(
     pendingEgg?: PendingEggSave | null;
   };
 
-  const discoveries = Array.isArray(data.discoveries) ? data.discoveries : [];
+  const discoveries = mergeDiscoveries(
+    Array.isArray(data.discoveries)
+      ? (data.discoveries
+          .map(normalizeDiscovery)
+          .filter(Boolean) as DiscoveredCreature[])
+      : [],
+  );
   const hatches = Array.isArray(data.hatches)
     ? data.hatches.filter(isHatchRecord)
     : [];
@@ -79,6 +85,47 @@ function migrateHabitat(classId: string, raw: unknown): HabitatProgress {
       data.committedQuietBySeed && typeof data.committedQuietBySeed === "object"
         ? { ...data.committedQuietBySeed }
         : {},
+  };
+}
+
+/** One row per species; duplicate legacy rows keep the earliest first-find. */
+function mergeDiscoveries(list: DiscoveredCreature[]): DiscoveredCreature[] {
+  const byId = new Map<string, DiscoveredCreature>();
+  for (const d of list) {
+    const prev = byId.get(d.creatureId);
+    if (!prev) {
+      byId.set(d.creatureId, d);
+      continue;
+    }
+    const first = prev.discoveredAt <= d.discoveredAt ? prev : d;
+    const lastCandidates = [
+      prev.lastDiscoveredAt ?? prev.discoveredAt,
+      d.lastDiscoveredAt ?? d.discoveredAt,
+    ].sort();
+    byId.set(d.creatureId, {
+      ...first,
+      count: Math.max(1, prev.count ?? 1) + Math.max(1, d.count ?? 1),
+      lastDiscoveredAt: lastCandidates[lastCandidates.length - 1],
+    });
+  }
+  return [...byId.values()];
+}
+
+function normalizeDiscovery(raw: unknown): DiscoveredCreature | null {
+  if (!raw || typeof raw !== "object") return null;
+  const d = raw as Partial<DiscoveredCreature>;
+  if (typeof d.creatureId !== "string") return null;
+  const discoveredAt =
+    typeof d.discoveredAt === "string" ? d.discoveredAt : new Date().toISOString();
+  const count = Math.max(1, Math.floor(Number(d.count) || 1));
+  return {
+    creatureId: d.creatureId,
+    discoveredAt,
+    source: d.source === "hatch" ? "hatch" : "discovery",
+    sessionSeed: typeof d.sessionSeed === "string" ? d.sessionSeed : "",
+    count,
+    lastDiscoveredAt:
+      typeof d.lastDiscoveredAt === "string" ? d.lastDiscoveredAt : discoveredAt,
   };
 }
 
@@ -267,12 +314,16 @@ export function applyCompleteHatch(
   const existing = progress.hatches.find((h) => h.eggId === input.egg.eggId);
 
   if (existing) {
-    const discoveries = ensureDiscovery(progress.discoveries, {
-      creatureId: existing.creatureId,
-      discoveredAt: existing.completedAt,
-      source: "hatch",
-      sessionSeed: existing.sessionSeed,
-    });
+    const discoveries = ensureDiscovery(
+      progress.discoveries,
+      {
+        creatureId: existing.creatureId,
+        discoveredAt: existing.completedAt,
+        source: "hatch",
+        sessionSeed: existing.sessionSeed,
+      },
+      { incrementIfPresent: false },
+    );
     let next: ClassProgress = bumpRevision({
       ...progress,
       discoveries,
@@ -396,14 +447,40 @@ export function getHabitat(
   );
 }
 
+export function applyDiscoverySighting(
+  discoveries: DiscoveredCreature[],
+  entry: DiscoveredCreature,
+  opts?: { incrementIfPresent?: boolean },
+): DiscoveredCreature[] {
+  const increment = opts?.incrementIfPresent !== false;
+  const idx = discoveries.findIndex((d) => d.creatureId === entry.creatureId);
+  if (idx < 0) {
+    return [
+      ...discoveries,
+      {
+        ...entry,
+        count: Math.max(1, entry.count ?? 1),
+        lastDiscoveredAt: entry.lastDiscoveredAt ?? entry.discoveredAt,
+      },
+    ];
+  }
+  if (!increment) return discoveries;
+  const prev = discoveries[idx]!;
+  const next = [...discoveries];
+  next[idx] = {
+    ...prev,
+    count: Math.max(1, prev.count ?? 1) + 1,
+    lastDiscoveredAt: entry.discoveredAt,
+  };
+  return next;
+}
+
 function ensureDiscovery(
   discoveries: DiscoveredCreature[],
   entry: DiscoveredCreature,
+  opts?: { incrementIfPresent?: boolean },
 ): DiscoveredCreature[] {
-  if (discoveries.some((d) => d.creatureId === entry.creatureId)) {
-    return discoveries;
-  }
-  return [...discoveries, entry];
+  return applyDiscoverySighting(discoveries, entry, opts);
 }
 
 /** Species ids already known to this class (codex history). */

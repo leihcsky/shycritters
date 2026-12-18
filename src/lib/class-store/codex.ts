@@ -1,6 +1,11 @@
 import type { ClassProgress } from "@/lib/types/class";
 import type { CreatureDefinition } from "@/lib/types/creatures";
 import type { DiscoveredCreature } from "@/lib/types/creatures";
+import {
+  RARITY_LABEL,
+  rarityForCreature,
+  type CreatureRarity,
+} from "@/lib/creature-registry/rarity";
 
 export interface CodexEntryView {
   creatureId: string;
@@ -9,8 +14,23 @@ export interface CodexEntryView {
   discovered: boolean;
   discoveredAt: string | null;
   source: DiscoveredCreature["source"] | null;
+  count: number;
+  rarity: CreatureRarity;
+  rarityLabel: string;
   /** Undiscovered entries sort first per PRD */
   sortRank: number;
+}
+
+export function codexCollectionStats(entries: CodexEntryView[]): {
+  discoveredCount: number;
+  totalCount: number;
+  sightingCount: number;
+} {
+  return {
+    discoveredCount: entries.filter((e) => e.discovered).length,
+    totalCount: entries.length,
+    sightingCount: entries.reduce((sum, e) => sum + e.count, 0),
+  };
 }
 
 /**
@@ -39,13 +59,17 @@ export function buildCodexEntries(
 
   const entries: CodexEntryView[] = roster.map((c) => {
     const found = byId.get(c.id);
+    const rarity = rarityForCreature(c.id);
     return {
       creatureId: c.id,
-      name: c.name,
-      intro: c.intro,
+      name: found ? c.name : "???",
+      intro: found ? c.intro : "A shy visitor. Keep the room calm to meet them.",
       discovered: Boolean(found),
       discoveredAt: found?.discoveredAt ?? null,
       source: found?.source ?? null,
+      count: found ? Math.max(1, found.count ?? 1) : 0,
+      rarity,
+      rarityLabel: found ? RARITY_LABEL[rarity] : "Unknown",
       sortRank: found ? 1 : 0,
     };
   });

@@ -30,6 +30,8 @@ export interface MeadowSceneProps {
   reducedMotion: boolean;
   instances: readonly MeadowSceneInstance[];
   maxVisible?: number;
+  /** Called about once a second with rolling paint FPS. */
+  onFps?: (fps: number) => void;
 }
 
 function engineFeedback(loud: boolean, mode: FeedbackMode): MeadowFeedback {
@@ -64,6 +66,7 @@ export function MeadowScene({
   reducedMotion,
   instances,
   maxVisible,
+  onFps,
 }: MeadowSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<MeadowEngine | null>(null);
@@ -74,6 +77,7 @@ export function MeadowScene({
     reducedMotion,
     instances,
     maxVisible,
+    onFps,
   });
   propsRef.current = {
     paused,
@@ -82,6 +86,7 @@ export function MeadowScene({
     reducedMotion,
     instances,
     maxVisible,
+    onFps,
   };
 
   useEffect(() => {
@@ -108,8 +113,16 @@ export function MeadowScene({
         apply();
       })
       .catch(() => undefined);
+    const fpsTimer = window.setInterval(() => {
+      const latest = propsRef.current;
+      const stats = engine.getStats();
+      if (stats.fps > 0) latest.onFps?.(stats.fps);
+      canvas.dataset.fps = stats.fps > 0 ? stats.fps.toFixed(1) : "";
+      canvas.dataset.drawn = String(stats.visible);
+    }, 1000);
     return () => {
       alive = false;
+      window.clearInterval(fpsTimer);
       engine.stop();
       if (engineRef.current === engine) engineRef.current = null;
     };
@@ -135,6 +148,9 @@ export function MeadowScene({
       width={MEADOW_VIEW_WIDTH}
       height={MEADOW_VIEW_HEIGHT}
       aria-label="Whispering meadow"
+      data-testid="meadow-canvas"
+      data-instance-count={instances.length}
+      data-max-visible={maxVisible ?? 40}
     />
   );
 }

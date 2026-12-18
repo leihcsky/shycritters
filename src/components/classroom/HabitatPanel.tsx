@@ -17,6 +17,7 @@ interface HabitatPanelProps {
     name: string;
     spriteUrl: string;
     arrivedAt: string;
+    rarityLabel?: string;
   }>;
   fullyGrown: boolean;
 }
@@ -99,6 +100,7 @@ export function HabitatPanel({
               <div>
                 <strong>{r.name}</strong>
                 <p className={styles.hint}>
+                  {r.rarityLabel ? `${r.rarityLabel} · ` : ""}
                   Arrived {new Date(r.arrivedAt).toLocaleDateString()}
                 </p>
               </div>

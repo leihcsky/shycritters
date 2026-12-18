@@ -1,0 +1,222 @@
+[
+  {
+    "profile": "desktop-1920",
+    "density": 40,
+    "fps": 22.2,
+    "heapMb": 64.8,
+    "interactMs": 708,
+    "crowding": {
+      "frameW": 1920,
+      "frameH": 1080
+    }
+  },
+  {
+    "profile": "desktop-1920",
+    "density": 50,
+    "fps": 19.6,
+    "heapMb": 64.8,
+    "interactMs": 694,
+    "crowding": {
+      "frameW": 1920,
+      "frameH": 1080
+    }
+  },
+  {
+    "profile": "desktop-1920",
+    "density": 80,
+    "fps": 17.4,
+    "heapMb": 61,
+    "interactMs": 916,
+    "crowding": {
+      "frameW": 1920,
+      "frameH": 1080
+    }
+  },
+  {
+    "profile": "desktop-1920",
+    "density": 100,
+    "fps": 14.8,
+    "heapMb": 73.1,
+    "interactMs": 974,
+    "crowding": {
+      "frameW": 1920,
+      "frameH": 1080
+    }
+  },
+  {
+    "profile": "desktop-1920",
+    "density": 150,
+    "fps": 12,
+    "heapMb": 61,
+    "interactMs": 1211,
+    "crowding": {
+      "frameW": 1920,
+      "frameH": 1080
+    }
+  },
+  {
+    "profile": "laptop-1366",
+    "density": 40,
+    "fps": 24.5,
+    "heapMb": 61,
+    "interactMs": 641,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "laptop-1366",
+    "density": 50,
+    "fps": 22.2,
+    "heapMb": 64.8,
+    "interactMs": 690,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "laptop-1366",
+    "density": 80,
+    "fps": 17.4,
+    "heapMb": 64.8,
+    "interactMs": 1064,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "laptop-1366",
+    "density": 100,
+    "fps": 15,
+    "heapMb": 61,
+    "interactMs": 966,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "laptop-1366",
+    "density": 150,
+    "fps": 11.4,
+    "heapMb": 64.8,
+    "interactMs": 1030,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "low-end-throttled",
+    "density": 40,
+    "fps": 4.3,
+    "heapMb": 64.8,
+    "interactMs": 4652,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "low-end-throttled",
+    "density": 50,
+    "fps": 3.8,
+    "heapMb": 61,
+    "interactMs": 5862,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "low-end-throttled",
+    "density": 80,
+    "fps": 3.1,
+    "heapMb": 61,
+    "interactMs": 6635,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "low-end-throttled",
+    "density": 100,
+    "fps": 2.8,
+    "heapMb": 61,
+    "interactMs": 7909,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "low-end-throttled",
+    "density": 150,
+    "fps": 2.5,
+    "heapMb": 64.8,
+    "interactMs": 10046,
+    "crowding": {
+      "frameW": 1366,
+      "frameH": 768
+    }
+  },
+  {
+    "profile": "phone-390",
+    "density": 40,
+    "fps": 26.4,
+    "heapMb": 61,
+    "interactMs": 621,
+    "crowding": {
+      "frameW": 390,
+      "frameH": 219.375
+    }
+  },
+  {
+    "profile": "phone-390",
+    "density": 50,
+    "fps": 22.2,
+    "heapMb": 64.8,
+    "interactMs": 694,
+    "crowding": {
+      "frameW": 390,
+      "frameH": 219.375
+    }
+  },
+  {
+    "profile": "phone-390",
+    "density": 80,
+    "fps": 16.7,
+    "heapMb": 64.8,
+    "interactMs": 793,
+    "crowding": {
+      "frameW": 390,
+      "frameH": 219.375
+    }
+  },
+  {
+    "profile": "phone-390",
+    "density": 100,
+    "fps": 14.5,
+    "heapMb": 73.1,
+    "interactMs": 953,
+    "crowding": {
+      "frameW": 390,
+      "frameH": 219.375
+    }
+  },
+  {
+    "profile": "phone-390",
+    "density": 150,
+    "fps": 12.2,
+    "heapMb": 73.1,
+    "interactMs": 1197,
+    "crowding": {
+      "frameW": 390,
+      "frameH": 219.375
+    }
+  }
+]

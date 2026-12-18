@@ -22,7 +22,10 @@ import {
   type HydrationStatus,
   type PersistStatus,
 } from "@/lib/class-store";
-import { buildCodexEntries } from "@/lib/class-store/codex";
+import {
+  buildCodexEntries,
+  codexCollectionStats,
+} from "@/lib/class-store/codex";
 import {
   buildPhase4AProgress,
   buildPhase4ASession,
@@ -33,8 +36,14 @@ import {
 } from "@/lib/class-store/visual-review";
 import { listCreatures } from "@/lib/creature-registry";
 import {
+  RARITY_LABEL,
+  rarityForCreature,
+  type CreatureRarity,
+} from "@/lib/creature-registry/rarity";
+import {
   MEADOW_CREATURE_IDS,
   meadowMaxVisibleForFrame,
+  nextAdaptiveDrawCap,
 } from "@/lib/meadow-engine";
 import { habitatFullyGrown } from "@/lib/scene-renderer";
 import {
@@ -116,6 +125,7 @@ export function ClassroomShell() {
   const startEpochRef = useRef(0);
   const revealTimerRef = useRef<number | null>(null);
   const bannerClearTimerRef = useRef<number | null>(null);
+  const spawnCueTimerRef = useRef<number | null>(null);
   const lastAutosaveMonoMsRef = useRef(0);
   const lastSaveFailMonoMsRef = useRef<number | null>(null);
   const saveErrorBannerRef = useRef<string | null>(null);
@@ -149,6 +159,11 @@ export function ClassroomShell() {
   const [cssImmersive, setCssImmersive] = useState(false);
   const [chromeIdleHidden, setChromeIdleHidden] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [spawnCue, setSpawnCue] = useState<{
+    name: string;
+    rarity: CreatureRarity;
+    repeat: boolean;
+  } | null>(null);
   const [calibrating, setCalibrating] = useState(false);
   const [calibrationMessage, setCalibrationMessage] = useState<string | null>(
     null,
@@ -173,6 +188,8 @@ export function ClassroomShell() {
   const visualReviewAppliedRef = useRef(false);
   /** Soft draw cap from the letterboxed scene frame — not discovery totals. */
   const [frameVisibleCap, setFrameVisibleCap] = useState(MEADOW_MAX_VISIBLE);
+  /** Runtime FPS guard — lowers draw count only; discovery keeps recording. */
+  const [perfVisibleCap, setPerfVisibleCap] = useState(MEADOW_MAX_VISIBLE);
 
   sessionRef.current = session;
   settingsRef.current = settings;
@@ -230,6 +247,28 @@ export function ClassroomShell() {
       }, ms);
     },
     [clearBannerTimer],
+  );
+
+  const showSpawnCue = useCallback(
+    (creatureId: string, repeat: boolean) => {
+      const def = listCreatures("forest").find((c) => c.id === creatureId);
+      const rarity = rarityForCreature(creatureId);
+      const ms =
+        rarity === "legendary" ? 3200 : rarity === "rare" ? 2600 : 1800;
+      if (spawnCueTimerRef.current != null) {
+        window.clearTimeout(spawnCueTimerRef.current);
+      }
+      setSpawnCue({
+        name: def?.name ?? creatureId,
+        rarity,
+        repeat,
+      });
+      spawnCueTimerRef.current = window.setTimeout(() => {
+        spawnCueTimerRef.current = null;
+        setSpawnCue(null);
+      }, ms);
+    },
+    [],
   );
 
   /**
@@ -642,6 +681,7 @@ export function ClassroomShell() {
         maxVisible: visibleCap,
         motionByCreatureId,
         classKnownIds: store.knownCreatureIds(activeClass.id),
+        hatchedCreatureIds: store.hatchedCreatureIds(activeClass.id),
       });
       runtimeRef.current = result.runtime;
 
@@ -677,6 +717,10 @@ export function ClassroomShell() {
           }, revealMs);
         }
         if (event.type === "discovered") {
+          const seenBefore = store
+            .knownCreatureIds(activeClass.id)
+            .includes(event.creatureId);
+          showSpawnCue(event.creatureId, seenBefore);
           void store
             .recordDiscovery(activeClass.id, {
               creatureId: event.creatureId,
@@ -741,6 +785,7 @@ export function ClassroomShell() {
     commitHabitat,
     commitHatch,
     bumpProgress,
+    showSpawnCue,
   ]);
 
   const viewportEgg = useMemo(() => {
@@ -758,20 +803,43 @@ export function ClassroomShell() {
     if (!id) return null;
     const def = listCreatures("forest").find((c) => c.id === id);
     const { sprite } = creatureSprite(id);
+    const rarity = rarityForCreature(id);
     return {
       name: def?.name ?? id,
       spriteUrl: sprite.url,
       placeholder: sprite.placeholder,
+      rarity,
+      rarityLabel: RARITY_LABEL[rarity],
     };
   }, [session.egg?.rewardCreatureId]);
 
   // Soft cap on drawn meadow actors; density fixtures (?phase4a=dN) raise it.
   // Phone / tablet letterbox frames use a lower draw cap so the meadow stays readable.
-  const maxVisible = useMemo(() => {
+  const frameDrawTarget = useMemo(() => {
     const density = phase4A ? densityCount(phase4A) : null;
     if (density != null) return density;
     return Math.min(MEADOW_MAX_VISIBLE, frameVisibleCap);
   }, [phase4A, frameVisibleCap]);
+
+  const maxVisible = useMemo(() => {
+    const density = phase4A ? densityCount(phase4A) : null;
+    if (density != null) return density;
+    return Math.min(frameDrawTarget, perfVisibleCap);
+  }, [phase4A, frameDrawTarget, perfVisibleCap]);
+
+  const handleMeadowFps = useCallback(
+    (fps: number) => {
+      if (phase4A && densityCount(phase4A) != null) return;
+      setPerfVisibleCap((current) =>
+        nextAdaptiveDrawCap({
+          current,
+          target: frameDrawTarget,
+          fps,
+        }),
+      );
+    },
+    [phase4A, frameDrawTarget],
+  );
 
   // Observe the scene frame (not the whole shell) so portrait letterboxing
   // feeds density without resetting session / mic / progress.
@@ -873,6 +941,7 @@ export function ClassroomShell() {
         roster: listCreatures("forest"),
         discoveredIds: [],
         classKnownIds: classKnown,
+        hatchedCreatureIds: store.hatchedCreatureIds(activeClass.id),
       });
     }
 
@@ -1399,7 +1468,9 @@ export function ClassroomShell() {
   const discoveryLabel =
     session.mode === "hatch"
       ? `Egg ${session.egg?.stagePercent ?? 0}%`
-      : `${session.discoveredIds.length}/${forestRosterSize}${
+      : `${session.discoveredIds.length}/${forestRosterSize} · ${
+          session.discoveryCount ?? session.discoveredIds.length
+        } finds${
           session.egg?.present ? ` · egg ${session.egg.stagePercent}%` : ""
         }`;
 
@@ -1419,10 +1490,12 @@ export function ClassroomShell() {
         placeholder: sprite.placeholder,
       };
     });
+    const stats = codexCollectionStats(entries);
     return {
       entries,
-      discoveredCount: entries.filter((e) => e.discovered).length,
-      totalCount: roster.length,
+      discoveredCount: stats.discoveredCount,
+      totalCount: stats.totalCount,
+      sightingCount: stats.sightingCount,
     };
   })();
 
@@ -1443,6 +1516,7 @@ export function ClassroomShell() {
       name: roster.find((c) => c.id === r.creatureId)?.name ?? r.creatureId,
       spriteUrl: creatureSprite(r.creatureId).sprite.url,
       arrivedAt: r.arrivedAt,
+      rarityLabel: RARITY_LABEL[rarityForCreature(r.creatureId)],
     }));
     const fullyGrown = habitatFullyGrown(
       habitat.unlockedDecorIds,
@@ -1474,6 +1548,32 @@ export function ClassroomShell() {
         </div>
       ) : null}
 
+      {spawnCue ? (
+        <div
+          className={`${styles.spawnCue} ${
+            spawnCue.rarity === "legendary"
+              ? styles.spawnCue_legendary
+              : spawnCue.rarity === "rare"
+                ? styles.spawnCue_rare
+                : spawnCue.rarity === "uncommon"
+                  ? styles.spawnCue_uncommon
+                  : styles.spawnCue_common
+          } ${settings.reducedMotion ? styles.spawnCueStill : ""}`}
+          role="status"
+        >
+          <span className={styles.spawnCueKicker}>
+            {spawnCue.rarity === "legendary"
+              ? "Legendary visitor"
+              : spawnCue.rarity === "rare"
+                ? "Rare visitor"
+                : spawnCue.repeat
+                  ? "Returned"
+                  : "A visitor"}
+          </span>
+          <strong>{spawnCue.name}</strong>
+        </div>
+      ) : null}
+
       <div
         ref={viewportRef}
         className={styles.viewport}
@@ -1486,6 +1586,7 @@ export function ClassroomShell() {
           loud={loudNow}
           reducedMotion={settings.reducedMotion}
           maxVisible={maxVisible}
+          onFps={handleMeadowFps}
           paused={session.phase === "paused"}
         />
         {viewportEgg?.progress.present ? (
@@ -1580,6 +1681,7 @@ export function ClassroomShell() {
             draggable={false}
           />
           <p className={styles.revealName}>{rewardVisual.name}</p>
+          <p className={styles.hint}>{rewardVisual.rarityLabel} hatch</p>
           <div className={styles.revealActions}>
             <button
               type="button"
@@ -1916,6 +2018,7 @@ export function ClassroomShell() {
             entries={codexData.entries}
             discoveredCount={codexData.discoveredCount}
             totalCount={codexData.totalCount}
+            sightingCount={codexData.sightingCount}
           />
         ) : null}
       </FloatingPanel>

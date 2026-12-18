@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { meadowMaxVisibleForFrame } from "./display-density";
+import {
+  meadowMaxVisibleForFrame,
+  nextAdaptiveDrawCap,
+} from "./display-density";
 
 describe("meadowMaxVisibleForFrame", () => {
   it("keeps the hard cap on projector-sized frames", () => {
@@ -19,5 +22,20 @@ describe("meadowMaxVisibleForFrame", () => {
 
   it("never exceeds the hard cap override", () => {
     expect(meadowMaxVisibleForFrame(1920, 1080, 8)).toBe(8);
+  });
+});
+
+describe("nextAdaptiveDrawCap", () => {
+  it("lowers the draw cap when FPS drops without going under the floor", () => {
+    expect(
+      nextAdaptiveDrawCap({ current: 40, target: 40, fps: 18 }),
+    ).toBe(36);
+    expect(nextAdaptiveDrawCap({ current: 8, target: 40, fps: 12 })).toBe(8);
+  });
+
+  it("recovers toward the frame target when FPS is healthy", () => {
+    expect(
+      nextAdaptiveDrawCap({ current: 20, target: 40, fps: 55 }),
+    ).toBe(22);
   });
 });

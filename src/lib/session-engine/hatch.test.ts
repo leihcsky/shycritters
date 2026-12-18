@@ -385,17 +385,23 @@ describe("mode isolation and reward pool", () => {
     expect(session.egg?.effectiveSeconds ?? 0).toBeGreaterThan(4);
   });
 
-  it("prefers class-unknown creatures for new hatch rewards", () => {
+  it("still allows known species while boosting unseen hatch rewards", () => {
     const known = roster.slice(0, 5).map((c) => c.id);
-    const reward = pickHatchReward({
-      seed: "pool",
-      eggId: "egg_pool",
-      roster,
-      discoveredIds: [],
-      classKnownIds: known,
-    });
-    expect(known).not.toContain(reward);
-    expect(roster.slice(5).map((c) => c.id)).toContain(reward);
+    let unseenHits = 0;
+    let knownHits = 0;
+    for (let i = 0; i < 400; i++) {
+      const reward = pickHatchReward({
+        seed: `pool-${i}`,
+        eggId: `egg_pool_${i}`,
+        roster,
+        discoveredIds: [],
+        classKnownIds: known,
+      });
+      if (known.includes(reward)) knownHits += 1;
+      else unseenHits += 1;
+    }
+    expect(unseenHits).toBeGreaterThan(knownHits);
+    expect(knownHits).toBeGreaterThan(0);
   });
 
   it("does not backfill egg time across pause then resume gap", () => {

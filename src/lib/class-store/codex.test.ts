@@ -33,5 +33,12 @@ describe("codex", () => {
     const fox = entries.find((e) => e.creatureId === "leaf-fox");
     expect(fox?.discovered).toBe(true);
     expect(fox?.source).toBe("discovery");
+    expect(fox?.count).toBe(1);
+    expect(fox?.rarity).toBe("common");
+    expect(fox?.rarityLabel).toBe("Common");
+    const hidden = entries.find((e) => e.creatureId === "moss-dragon");
+    expect(hidden?.discovered).toBe(false);
+    expect(hidden?.name).toBe("???");
+    expect(hidden?.rarityLabel).toBe("Unknown");
   });
 });

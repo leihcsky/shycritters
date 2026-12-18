@@ -3,12 +3,25 @@ import type { CreatureDefinition, FeedbackMode } from "@/lib/types/creatures";
 import type { AppSettings } from "@/lib/types/settings";
 import type { SessionCreatureInstance, SessionState } from "@/lib/types/session";
 import { evaluateNoiseTick } from "@/lib/noise-policy";
+import {
+  DISCOVERY_RARITY_WEIGHTS,
+  discoveryForceRarities,
+  isRareOrBetter,
+  pickCreatureByRarity,
+  rarityForCreature,
+} from "@/lib/creature-registry/rarity";
 import { clampDeltaMs } from "./clock";
 import { placeCreature } from "@/lib/scene-renderer";
 import { advanceEgg, type HatchGameplayEvent } from "./hatch";
 
 export type GameplayEvent =
-  | { type: "discovered"; creatureId: string; instanceId: string; source?: "discovery" | "hatch" }
+  | {
+      type: "discovered";
+      creatureId: string;
+      instanceId: string;
+      source?: "discovery" | "hatch";
+      rarity?: ReturnType<typeof rarityForCreature>;
+    }
   | { type: "over-triggered"; clear: boolean }
   | { type: "recovered" }
   | { type: "rotated"; removedId: string; addedId: string }
@@ -141,10 +154,16 @@ export function tickGameplay(input: {
   /** False when no fresh mic/sim sample — must not reuse last level */
   audioValid: boolean;
   documentHidden?: boolean;
+  /**
+   * Legacy draw-cap hint. Discovery is no longer blocked by this value —
+   * MeadowEngine still uses a separate on-screen draw cap.
+   */
   maxVisible?: number;
   motionByCreatureId?: Record<string, AnimationKind | undefined>;
   /** Class codex + prior hatch ids for reward preference */
   classKnownIds?: string[];
+  /** Prior hatch creature ids, oldest first — hatch pity. */
+  hatchedCreatureIds?: string[];
 }): { session: SessionState; runtime: GameplayRuntime; events: GameplayEvent[] } {
   const events: GameplayEvent[] = [];
   let session = input.session;
@@ -195,6 +214,10 @@ export function tickGameplay(input: {
   let effectiveQuietSeconds = session.effectiveQuietSeconds;
   let nextDiscoveryAtSeconds = session.nextDiscoveryAtSeconds;
   const discoveredIds = [...session.discoveredIds];
+  let discoveryCount = session.discoveryCount ?? discoveredIds.length;
+  let recentSpeciesIds = [...(session.recentSpeciesIds ?? [])];
+  let pitySinceRare = session.pitySinceRare ?? 0;
+  let pitySinceLegendary = session.pitySinceLegendary ?? 0;
   let accrueSeconds = 0;
 
   for (const event of policy.events) {
@@ -225,7 +248,6 @@ export function tickGameplay(input: {
     }
   }
 
-  const maxVisible = input.maxVisible ?? input.roster.length;
   // Hatch Mode focuses on the egg timer — no ordinary Discovery spawns.
   const discoveryEnabled = session.mode !== "hatch";
   /** Pond frog / woodpecker — at most one visible instance. */
@@ -236,10 +258,7 @@ export function tickGameplay(input: {
     !runtime.currentlyLoud &&
     effectiveQuietSeconds + 1e-9 >= nextDiscoveryAtSeconds
   ) {
-    // Prefer unknown species for the codex; afterwards allow repeat instances.
-    const unknown = input.roster.filter((c) => !discoveredIds.includes(c.id));
-    const pool = unknown.length > 0 ? unknown : input.roster;
-    const eligible = pool.filter((c) => {
+    const eligible = input.roster.filter((c) => {
       if (!FIXED_ONCE.has(c.id)) return true;
       return !creatures.some((vis) => vis.creatureId === c.id);
     });
@@ -249,36 +268,52 @@ export function tickGameplay(input: {
       break;
     }
 
-    // Never rotate older creatures off — on-screen count only grows.
-    // At the soft cap, wait for the next quiet interval instead of spawning.
-    if (creatures.length >= maxVisible) {
-      nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
-      break;
-    }
-
-    const pick =
-      eligible[
-        hashPick(
-          session.seed,
-          `disc:${discoveredIds.length}:${creatures.length}:${Math.floor(effectiveQuietSeconds)}`,
-          eligible.length,
-        )
-      ]!;
+    const pickedId = pickCreatureByRarity({
+      seed: session.seed,
+      salt: `disc:${discoveryCount}:${creatures.length}:${Math.floor(effectiveQuietSeconds)}`,
+      roster: eligible,
+      weights: DISCOVERY_RARITY_WEIGHTS,
+      classKnownIds: [
+        ...(input.classKnownIds ?? []),
+        ...discoveredIds,
+      ],
+      recentSpeciesIds,
+      forceRarities: discoveryForceRarities({
+        pitySinceRare,
+        pitySinceLegendary,
+      }),
+    });
+    const pick = eligible.find((c) => c.id === pickedId) ?? eligible[0]!;
+    const rarity = rarityForCreature(pick.id);
 
     if (!discoveredIds.includes(pick.id)) discoveredIds.push(pick.id);
+    discoveryCount += 1;
+    recentSpeciesIds = [...recentSpeciesIds, pick.id].slice(-4);
+    if (rarity === "legendary") {
+      pitySinceLegendary = 0;
+      pitySinceRare = 0;
+    } else if (isRareOrBetter(rarity)) {
+      pitySinceRare = 0;
+      pitySinceLegendary += 1;
+    } else {
+      pitySinceRare += 1;
+      pitySinceLegendary += 1;
+    }
 
     const spawned = spawnCreature({
       def: pick,
-      index: discoveredIds.length + creatures.length,
+      index: discoveryCount + creatures.length,
       seed: session.seed,
       primaryMotion: input.motionByCreatureId?.[pick.id],
     });
 
+    // Discovery always records; draw cap is MeadowEngine-only.
     creatures = [...creatures, spawned];
     events.push({
       type: "discovered",
       creatureId: pick.id,
       instanceId: spawned.instanceId,
+      rarity,
     });
 
     nextDiscoveryAtSeconds += input.settings.discovery.subsequentAppearSeconds;
@@ -291,6 +326,10 @@ export function tickGameplay(input: {
     effectiveQuietSeconds,
     nextDiscoveryAtSeconds,
     discoveredIds,
+    discoveryCount,
+    recentSpeciesIds,
+    pitySinceRare,
+    pitySinceLegendary,
     creatures,
   };
 
@@ -300,6 +339,7 @@ export function tickGameplay(input: {
     accrueSeconds,
     roster: input.roster,
     classKnownIds: input.classKnownIds,
+    hatchedCreatureIds: input.hatchedCreatureIds,
   });
   const egg = hatchResult.egg;
   events.push(...hatchResult.events);
@@ -313,6 +353,7 @@ export function tickGameplay(input: {
     if (!discoveredIds.includes(def.id)) {
       discoveredIds.push(def.id);
     }
+    recentSpeciesIds = [...recentSpeciesIds, def.id].slice(-4);
 
     // Fixed-habitat species stay unique on screen; others may stack.
     if (
@@ -348,6 +389,10 @@ export function tickGameplay(input: {
     ...session,
     egg,
     discoveredIds,
+    discoveryCount,
+    recentSpeciesIds,
+    pitySinceRare,
+    pitySinceLegendary,
     creatures,
   };
 

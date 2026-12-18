@@ -22,7 +22,11 @@ export type Phase4AScenario =
   | "d10"
   | "d20"
   | "d40"
-  | "d60";
+  | "d50"
+  | "d60"
+  | "d80"
+  | "d100"
+  | "d150";
 
 export const PHASE4A_SCENARIOS: Phase4AScenario[] = [
   "empty",
@@ -36,7 +40,11 @@ export const PHASE4A_SCENARIOS: Phase4AScenario[] = [
   "d10",
   "d20",
   "d40",
+  "d50",
   "d60",
+  "d80",
+  "d100",
+  "d150",
 ];
 
 const DENSITY_COUNTS: Partial<Record<Phase4AScenario, number>> = {
@@ -44,7 +52,11 @@ const DENSITY_COUNTS: Partial<Record<Phase4AScenario, number>> = {
   d10: 10,
   d20: 20,
   d40: 40,
+  d50: 50,
   d60: 60,
+  d80: 80,
+  d100: 100,
+  d150: 150,
 };
 
 /** Resident count for dN density fixtures; null for every other scenario. */
@@ -104,13 +116,29 @@ function forestHabitat(
   };
 }
 
+function reviewDiscoveries(
+  creatureIds: string[],
+  source: "discovery" | "hatch" = "discovery",
+) {
+  return [...new Set(creatureIds)].map((creatureId, i) => ({
+    creatureId,
+    discoveredAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    source,
+    sessionSeed: "phase4a",
+    count: 1,
+  }));
+}
+
 function baseProgress(
   classId: string,
   habitat: HabitatProgress,
   extra?: Partial<ClassProgress>,
 ): ClassProgress {
+  const residentIds = habitat.residents.map((r) => r.creatureId);
   return migrateClassProgress(classId, {
-    discoveries: extra?.discoveries ?? [],
+    discoveries:
+      extra?.discoveries ??
+      reviewDiscoveries(residentIds, residentIds.length ? "hatch" : "discovery"),
     hatches: extra?.hatches ?? [],
     habitats: [habitat],
     pendingEgg: extra?.pendingEgg ?? null,
@@ -137,6 +165,12 @@ export function buildPhase4AProgress(
           unlockedDecorIds: ["rock"],
           effectiveSecondsRemainder: 120,
         }),
+        {
+          discoveries: reviewDiscoveries(
+            ["leaf-fox", "cloud-bunny", "moss-dragon"],
+            "discovery",
+          ),
+        },
       );
     case "many":
       return baseProgress(
@@ -183,7 +217,11 @@ export function buildPhase4AProgress(
     case "d10":
     case "d20":
     case "d40":
-    case "d60": {
+    case "d50":
+    case "d60":
+    case "d80":
+    case "d100":
+    case "d150": {
       const count = densityCount(scenario) ?? 0;
       return baseProgress(
         classId,
@@ -310,15 +348,40 @@ export function buildPhase4ASession(
     case "decor":
       return { session: { ...base, creatures: [] } };
     case "six":
+      return {
+        session: {
+          ...base,
+          discoveredIds: [...FOREST_SIX_IDS],
+          discoveryCount: FOREST_SIX_IDS.length,
+          creatures: FOREST_SIX_IDS.map((id, i) => discoveryCreature(id, i)),
+        },
+      };
     case "d5":
     case "d10":
     case "d20":
     case "d40":
+    case "d50":
     case "d60":
-      // Density fixtures: residents carry the load; no discoveries.
+    case "d80":
+    case "d100":
+    case "d150": {
+      // Meadow draws session creatures, so density fixtures must spawn them.
+      const count = densityCount(scenario) ?? 0;
+      const creatures = Array.from({ length: count }, (_, i) =>
+        discoveryCreature(
+          FOREST_CREATURE_IDS[i % FOREST_CREATURE_IDS.length]!,
+          i,
+        ),
+      );
       return {
-        session: { ...base, discoveredIds: [], creatures: [] },
+        session: {
+          ...base,
+          discoveredIds: [...new Set(creatures.map((c) => c.creatureId))],
+          discoveryCount: count,
+          creatures,
+        },
       };
+    }
     case "hatch":
       return {
         session: {
@@ -369,8 +432,12 @@ export function phase4ALabel(scenario: Phase4AScenario): string {
     case "d10":
     case "d20":
     case "d40":
+    case "d50":
     case "d60":
-      return `Density: ${densityCount(scenario)} residents`;
+    case "d80":
+    case "d100":
+    case "d150":
+      return `Density: ${densityCount(scenario)} meadow visitors`;
     default:
       return scenario;
   }

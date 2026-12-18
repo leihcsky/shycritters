@@ -1,46 +1,54 @@
 # Implementation Status — ShyCritters
 
-Updated: 2026-12-17  
-Current phase: **Phase 4A.5.1 + 4A.5.2（integration branch）**  
-Branch: `feature/phase-4a5-integration`
+Updated: 2026-12-18  
+Current phase: **Discovery rarity + unbounded finds**  
+Branch: `main`
 
 ## Summary
 
-Classroom home now uses the approved Phase 4A.4 Whispering Meadow canvas (`MeadowEngine` + `MeadowScene`). Forest roster expanded to **18** creatures. Discovery supports repeat instances; on-screen cap 40. Real mic / session / hatch / class store remain the only business sources. Standalone `/phase-4a4/` demos kept for regression. See `docs/PHASE_4A5_INTEGRATION.md`.
+Forest discovery no longer treats 40 animals as a gameplay ceiling. The same species may return; codex counts accumulate. MeadowEngine still draws a dynamic on-screen subset so the classroom scene stays readable. Four-tier rarity, independent hatch weights, diversity modifiers, and pity are documented in `docs/DISCOVERY_RARITY.md`.
 
-## Phase 4A.5.1 / 4A.5.2 checklist
+Art direction and core volume-detection logic were not changed.
+
+## Checklist
 
 | Item | Status |
 | --- | --- |
-| Extract meadow.js / lab.js → meadow-engine | Done |
-| Homepage meadow (no yellow prairie / no iframe) | Done |
-| Single rAF loop; React sync only | Done |
-| Registry 18 + ID map | Done |
-| Discovery 15s/120s; multi-instance | Done |
-| Shy / Gentle / Sleepy → meadow feedback | Done |
-| Pause / resume sync | Done |
-| Sprout mark on HUD | Done |
-| Demo lab controls not on production HUD | Done |
-| lint / typecheck / test / build | Pass locally |
-| Product device / mic acceptance | Pending |
+| Remove 40-find gameplay stop | Done |
+| Repeats + unbounded cumulative counts | Done |
+| Draw cap decoupled from discovery / residents | Done |
+| 18-species four-tier rarity | Done |
+| Discovery 60/28/10/2 and hatch 25/40/28/7 | Done |
+| Unseen boost, recent down-weight, pity | Done |
+| Classroom-safe rarity spawn cues | Done |
+| Codex rarity / count / first date / source / progress | Done |
+| Save migration v4, stable IDs, hatch idempotency | Done |
+| Render stress 40/50/80/100/150 + adaptive draw | Done |
+| Probability / migration / reward / cap tests | Done |
 
 ## Test commands & results
 
 ```bash
 npm run lint && npm run typecheck && npm run test && npm run build
+npx playwright test e2e/meadow-density.spec.ts
 ```
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| typecheck | Pass | |
 | lint | Pass | |
-| test | Pass | **24 files, 122 tests** |
-| build | Pass | Static export; first load ~145 kB |
+| typecheck | Pass | |
+| test | Pass | 27 files, 142 tests |
+| meadow density e2e | Recorded | Headless FPS in `docs/meadow-density-metrics.json` |
+| build | Pass | Static export |
+
+## Compatibility
+
+- Species IDs unchanged
+- Pending eggs keep locked `rewardCreatureId`
+- Hatch completion remains idempotent on `eggId`
+- Permanent residents unchanged
+- Legacy discoveries migrate with `count: 1`
 
 ## Unverified on device
 
-Real microphone grant/deny, Chromebook/iPad layout, projector at 40 actors, long soak, hatch reveal on meadow.
-
-## Out of scope (this slice)
-
-Ocean / starry; new species beyond 18; production deploy; redesign of approved meadow art.
+Real classroom projector soak, physical low-end Chromebook (lab used 4× CPU throttle), teacher acceptance of pity pacing.
