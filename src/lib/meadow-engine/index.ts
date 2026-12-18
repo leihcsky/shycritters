@@ -3,6 +3,7 @@ export {
   MEADOW_VIEW_WIDTH,
   createMeadowEngine,
 } from "./runtime";
+export { meadowMaxVisibleForFrame } from "./display-density";
 export type {
   MeadowEngine,
   MeadowEngineOptions,

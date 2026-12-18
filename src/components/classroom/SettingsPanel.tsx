@@ -1,8 +1,16 @@
 "use client";
 
-import type { AppSettings, ClassroomActivity, FeedbackMode } from "@/lib/types";
+import type {
+  AppSettings,
+  ClassroomActivity,
+  FeedbackMode,
+  SessionMode,
+} from "@/lib/types";
 import {
   activityLabel,
+  clampDiscoveryFirstSeconds,
+  clampDiscoverySubsequentSeconds,
+  DISCOVERY_PACE_PRESETS,
   HATCH_MODE_PRESETS,
   thresholdsForActivity,
 } from "@/lib/types/settings";
@@ -15,6 +23,11 @@ interface SettingsPanelProps {
   level: number;
   sessionRunning: boolean;
   meadowPreview: boolean;
+  /** Preferred mode for the next Start (Discovery vs Hatch). */
+  sessionMode: SessionMode;
+  /** False while a class is active — mode locks until End/Reset. */
+  modeChangeEnabled: boolean;
+  onSessionModeChange: (mode: "discovery" | "hatch") => void;
   onChange: (patch: Partial<AppSettings>) => void;
   onClearCalibration: () => void;
   calibrating: boolean;
@@ -25,9 +38,18 @@ interface SettingsPanelProps {
 }
 
 function discoveryPaceLabel(seconds: number): string {
-  if (seconds <= 60) return "Lively";
-  if (seconds <= 120) return "Normal";
-  return "Relaxed";
+  if (seconds === 60) return "Lively";
+  if (seconds === 120) return "Normal";
+  if (seconds === 300) return "Relaxed";
+  if (seconds < 60) return `Custom (~${seconds}s)`;
+  const minutes = seconds / 60;
+  const label =
+    Number.isInteger(minutes) ? `${minutes}` : minutes.toFixed(1);
+  return `Custom (~${label} min)`;
+}
+
+function isPacePreset(seconds: number): boolean {
+  return (DISCOVERY_PACE_PRESETS as readonly number[]).includes(seconds);
 }
 
 export function SettingsPanel({
@@ -35,6 +57,9 @@ export function SettingsPanel({
   level,
   sessionRunning,
   meadowPreview,
+  sessionMode,
+  modeChangeEnabled,
+  onSessionModeChange,
   onChange,
   onClearCalibration,
   calibrating,
@@ -54,14 +79,14 @@ export function SettingsPanel({
           Volume goal
         </h3>
         <p className={styles.settingsLead}>
-          Keep the green bar under the line and animals come out. Cross the line
-          for a few seconds and they get shy.
+          Green = under the goal (animals can appear). Red = over the line —
+          stay there a few seconds and critters get shy.
         </p>
 
         <div
-          className={`${styles.goalMeter} ${over ? styles.goalMeterOver : ""}`}
+          className={`${styles.goalMeter} ${over ? styles.goalMeterOver : styles.goalMeterCalm}`}
           role="img"
-          aria-label={`Room volume ${Math.round(fill)} of 100. Goal ${limit}.`}
+          aria-label={`Room volume ${Math.round(fill)} of 100. Goal ${limit}. ${over ? "Too loud" : "Calm"}`}
         >
           <div className={styles.goalMeterTrack}>
             <div
@@ -75,11 +100,11 @@ export function SettingsPanel({
             />
           </div>
           <div className={styles.goalMeterLabels}>
-            <span>Quiet</span>
-            <span className={over ? styles.goalMeterWarn : undefined}>
-              {over ? "Too loud" : "Under the line"}
+            <span className={styles.goalMeterQuietHint}>Quiet</span>
+            <span className={over ? styles.goalMeterWarn : styles.goalMeterOk}>
+              {over ? "Too loud — red" : "Calm — green"}
             </span>
-            <span>Loud</span>
+            <span className={styles.goalMeterLoudHint}>Loud</span>
           </div>
         </div>
 
@@ -176,24 +201,99 @@ export function SettingsPanel({
         <select
           id="discovery-interval"
           aria-labelledby="pace-heading"
-          value={settings.discovery.subsequentAppearSeconds}
-          onChange={(e) =>
+          value={
+            isPacePreset(settings.discovery.subsequentAppearSeconds)
+              ? String(settings.discovery.subsequentAppearSeconds)
+              : "custom"
+          }
+          onChange={(e) => {
+            if (e.target.value === "custom") {
+              onChange({
+                discovery: {
+                  ...settings.discovery,
+                  subsequentAppearSeconds: clampDiscoverySubsequentSeconds(
+                    settings.discovery.subsequentAppearSeconds === 60 ||
+                      settings.discovery.subsequentAppearSeconds === 120 ||
+                      settings.discovery.subsequentAppearSeconds === 300
+                      ? 90
+                      : settings.discovery.subsequentAppearSeconds,
+                  ),
+                },
+              });
+              return;
+            }
             onChange({
               discovery: {
                 ...settings.discovery,
-                subsequentAppearSeconds: Number(e.target.value),
+                subsequentAppearSeconds: clampDiscoverySubsequentSeconds(
+                  Number(e.target.value),
+                ),
               },
-            })
-          }
+            });
+          }}
         >
           <option value={60}>Lively — about every minute</option>
           <option value={120}>Normal — about every 2 minutes</option>
           <option value={300}>Relaxed — about every 5 minutes</option>
+          <option value="custom">Custom — set your own timing</option>
         </select>
+
+        {!isPacePreset(settings.discovery.subsequentAppearSeconds) ? (
+          <div className={styles.settingsCustomRow}>
+            <label className={styles.settingsLabel} htmlFor="discovery-custom-min">
+              Minutes between later animals
+            </label>
+            <input
+              id="discovery-custom-min"
+              type="number"
+              min={0.5}
+              max={15}
+              step={0.5}
+              value={
+                Math.round(
+                  (settings.discovery.subsequentAppearSeconds / 60) * 2,
+                ) / 2
+              }
+              onChange={(e) =>
+                onChange({
+                  discovery: {
+                    ...settings.discovery,
+                    subsequentAppearSeconds: clampDiscoverySubsequentSeconds(
+                      Number(e.target.value) * 60,
+                    ),
+                  },
+                })
+              }
+            />
+            <p className={styles.hint}>Between 0.5 and 15 minutes (30s–15 min).</p>
+          </div>
+        ) : null}
+
+        <label className={styles.settingsLabel} htmlFor="discovery-first">
+          First animal after (quiet seconds)
+        </label>
+        <input
+          id="discovery-first"
+          type="number"
+          min={5}
+          max={120}
+          step={5}
+          value={settings.discovery.firstAppearSeconds}
+          onChange={(e) =>
+            onChange({
+              discovery: {
+                ...settings.discovery,
+                firstAppearSeconds: clampDiscoveryFirstSeconds(
+                  Number(e.target.value),
+                ),
+              },
+            })
+          }
+        />
         <p className={styles.hint}>
-          First visitor after {settings.discovery.firstAppearSeconds} quiet
-          seconds, then {discoveryPaceLabel(settings.discovery.subsequentAppearSeconds).toLowerCase()}{" "}
-          pace. Only quiet time counts.
+          First visitor after {settings.discovery.firstAppearSeconds}s of quiet,
+          then {discoveryPaceLabel(settings.discovery.subsequentAppearSeconds).toLowerCase()}.
+          Only quiet time counts.
         </p>
       </section>
 
@@ -227,6 +327,53 @@ export function SettingsPanel({
 
       <details className={styles.settingsDetails}>
         <summary>More options</summary>
+
+        <div className={styles.field}>
+          <p className={styles.settingsLabel} id="session-mode-label">
+            Session mode
+          </p>
+          <div
+            className={styles.choiceStack}
+            role="radiogroup"
+            aria-labelledby="session-mode-label"
+          >
+            {(
+              [
+                {
+                  value: "discovery" as const,
+                  title: "Discovery",
+                  body: "Critters appear as the room stays calm. Best for everyday quiet time.",
+                },
+                {
+                  value: "hatch" as const,
+                  title: "Hatch",
+                  body: "One egg, one quiet goal — then a permanent resident for this class.",
+                },
+              ] as const
+            ).map((choice) => {
+              const active = sessionMode === choice.value;
+              return (
+                <button
+                  key={choice.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={!modeChangeEnabled}
+                  className={`${styles.choiceCard} ${active ? styles.choiceCardActive : ""}`}
+                  onClick={() => onSessionModeChange(choice.value)}
+                >
+                  <strong>{choice.title}</strong>
+                  <span>{choice.body}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className={styles.hint}>
+            {modeChangeEnabled
+              ? "Applies the next time you Start. Most classes can leave Discovery selected."
+              : "End or Reset the current session before switching modes."}
+          </p>
+        </div>
 
         <div className={styles.field}>
           <label>

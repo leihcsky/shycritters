@@ -15,8 +15,23 @@ export interface VolumeThresholds {
 export interface DiscoveryTiming {
   /** Seconds of effective volume before first discovery */
   firstAppearSeconds: number;
-  /** Seconds between subsequent discoveries (teacher may choose 60/120/300) */
+  /** Seconds between subsequent discoveries (presets 60/120/300, or custom) */
   subsequentAppearSeconds: number;
+}
+
+/** Teacher-facing discovery pace presets (seconds between later animals). */
+export const DISCOVERY_PACE_PRESETS = [60, 120, 300] as const;
+
+/** Clamp custom “next animal” interval (30s–15 min). */
+export function clampDiscoverySubsequentSeconds(seconds: number): number {
+  if (!Number.isFinite(seconds)) return 120;
+  return Math.min(900, Math.max(30, Math.round(seconds)));
+}
+
+/** Clamp first-appearance quiet seconds (5–120). */
+export function clampDiscoveryFirstSeconds(seconds: number): number {
+  if (!Number.isFinite(seconds)) return 15;
+  return Math.min(120, Math.max(5, Math.round(seconds)));
 }
 
 export interface HatchTiming {

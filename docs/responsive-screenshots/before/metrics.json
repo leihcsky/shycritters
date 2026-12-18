@@ -1,0 +1,167 @@
+{
+  "label": "before",
+  "baseUrl": "http://127.0.0.1:3000/",
+  "capturedAt": "2026-12-18T07:14:10.988Z",
+  "metrics": [
+    {
+      "viewport": "phone-360x800",
+      "shell": {
+        "w": 360,
+        "h": 800,
+        "ratio": 0.45
+      },
+      "frame": {
+        "w": 360,
+        "h": 800,
+        "ratio": 0.45
+      },
+      "canvas": {
+        "w": 360,
+        "h": 800,
+        "ratio": 0.45
+      },
+      "scrollWidth": 360,
+      "clientWidth": 360
+    },
+    {
+      "viewport": "phone-390x844",
+      "shell": {
+        "w": 390,
+        "h": 844,
+        "ratio": 0.46208530805687204
+      },
+      "frame": {
+        "w": 390,
+        "h": 844,
+        "ratio": 0.46208530805687204
+      },
+      "canvas": {
+        "w": 390,
+        "h": 844,
+        "ratio": 0.46208530805687204
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "viewport": "phone-430x932",
+      "shell": {
+        "w": 430,
+        "h": 932,
+        "ratio": 0.4613733905579399
+      },
+      "frame": {
+        "w": 430,
+        "h": 932,
+        "ratio": 0.4613733905579399
+      },
+      "canvas": {
+        "w": 430,
+        "h": 932,
+        "ratio": 0.4613733905579399
+      },
+      "scrollWidth": 430,
+      "clientWidth": 430
+    },
+    {
+      "viewport": "phone-land-844x390",
+      "shell": {
+        "w": 844,
+        "h": 390,
+        "ratio": 2.164102564102564
+      },
+      "frame": {
+        "w": 844,
+        "h": 390,
+        "ratio": 2.164102564102564
+      },
+      "canvas": {
+        "w": 844,
+        "h": 390,
+        "ratio": 2.164102564102564
+      },
+      "scrollWidth": 844,
+      "clientWidth": 844
+    },
+    {
+      "viewport": "tablet-768x1024",
+      "shell": {
+        "w": 768,
+        "h": 1024,
+        "ratio": 0.75
+      },
+      "frame": {
+        "w": 768,
+        "h": 1024,
+        "ratio": 0.75
+      },
+      "canvas": {
+        "w": 768,
+        "h": 1024,
+        "ratio": 0.75
+      },
+      "scrollWidth": 768,
+      "clientWidth": 768
+    },
+    {
+      "viewport": "tablet-land-1024x768",
+      "shell": {
+        "w": 1024,
+        "h": 768,
+        "ratio": 1.3333333333333333
+      },
+      "frame": {
+        "w": 1024,
+        "h": 768,
+        "ratio": 1.3333333333333333
+      },
+      "canvas": {
+        "w": 1024,
+        "h": 768,
+        "ratio": 1.3333333333333333
+      },
+      "scrollWidth": 1024,
+      "clientWidth": 1024
+    },
+    {
+      "viewport": "laptop-1366x768",
+      "shell": {
+        "w": 1366,
+        "h": 768,
+        "ratio": 1.7786458333333333
+      },
+      "frame": {
+        "w": 1366,
+        "h": 768,
+        "ratio": 1.7786458333333333
+      },
+      "canvas": {
+        "w": 1366,
+        "h": 768,
+        "ratio": 1.7786458333333333
+      },
+      "scrollWidth": 1366,
+      "clientWidth": 1366
+    },
+    {
+      "viewport": "desktop-1920x1080",
+      "shell": {
+        "w": 1920,
+        "h": 1080,
+        "ratio": 1.7777777777777777
+      },
+      "frame": {
+        "w": 1920,
+        "h": 1080,
+        "ratio": 1.7777777777777777
+      },
+      "canvas": {
+        "w": 1920,
+        "h": 1080,
+        "ratio": 1.7777777777777777
+      },
+      "scrollWidth": 1920,
+      "clientWidth": 1920
+    }
+  ]
+}

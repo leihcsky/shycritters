@@ -85,7 +85,7 @@ Avoided: competitor copy paste, keyword stuffing, unbuilt landing-page keyword c
 | Element | Before | After |
 | --- | --- | --- |
 | Title | `ShyCritters – Free Interactive Classroom Noise Meter` | `Free Classroom Noise Meter for Teachers \| ShyCritters` |
-| Meta description | Magical / game-like blurbs | Free browser meter; forest critters; no student devices; local audio; volume goal + projector |
+| Meta description | Magical / game-like blurbs | Free classroom noise meter for teachers… (~141 chars, under 160) |
 | H1 | Make Quiet Time Magical | Free Classroom Noise Meter for Teachers |
 | H2 structure | How it works / Privacy / FAQ | What it does · How to use · Volume goals · Not a dB meter · Differentiation · Privacy · FAQ |
 | FAQ | 2 Qs | 7 teacher Qs + FAQPage JSON-LD |

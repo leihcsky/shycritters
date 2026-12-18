@@ -1,0 +1,26 @@
+import Link from "next/link";
+
+const FOOTER_LINKS = [
+  { href: "/", label: "Classroom tool" },
+  { href: "/help/", label: "Help" },
+  { href: "/about/", label: "About" },
+  { href: "/privacy/", label: "Privacy" },
+] as const;
+
+export function SiteFooter() {
+  return (
+    <footer className="seo-footer site-footer">
+      <p>
+        ShyCritters — a free interactive classroom noise meter for teachers who
+        want quieter work time without turning volume into a contest.
+      </p>
+      <nav className="site-footer-nav" aria-label="Site">
+        {FOOTER_LINKS.map((link) => (
+          <Link key={link.href} href={link.href}>
+            {link.label}
+          </Link>
+        ))}
+      </nav>
+    </footer>
+  );
+}

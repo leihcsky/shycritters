@@ -15,13 +15,12 @@ import {
   Trees,
   Users,
 } from "lucide-react";
-import type { SessionMode, SessionPhase } from "@/lib/types";
+import type { SessionPhase } from "@/lib/types";
 import { HudTooltipButton } from "./HudTooltip";
 import styles from "./classroom.module.css";
 
 interface ClassroomHudProps {
   phase: SessionPhase;
-  mode: SessionMode;
   className: string;
   quietSeconds: number;
   discoveryLabel: string;
@@ -32,7 +31,6 @@ interface ClassroomHudProps {
   startDisabled?: boolean;
   startDisabledReason?: string | null;
   showSimulator: boolean;
-  onModeChange: (mode: "discovery" | "hatch") => void;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -53,7 +51,6 @@ const STROKE = 2;
 
 export function ClassroomHud({
   phase,
-  mode,
   className,
   quietSeconds,
   discoveryLabel,
@@ -62,7 +59,6 @@ export function ClassroomHud({
   startDisabled,
   startDisabledReason,
   showSimulator,
-  onModeChange,
   onStart,
   onPause,
   onResume,
@@ -208,28 +204,6 @@ export function ClassroomHud({
 
       {/* Bottom-center: Reset · Start/Pause/Resume · Settings (+ End when active) */}
       <div className={`${styles.hudCluster} ${styles.hudBottomCenter}`}>
-        {idleLike ? (
-          <div className={styles.hudModeToggle} role="group" aria-label="Session mode">
-            <button
-              type="button"
-              className={`${styles.hudChip} ${
-                mode === "discovery" ? styles.hudChipActive : ""
-              }`}
-              onClick={() => onModeChange("discovery")}
-            >
-              Discovery
-            </button>
-            <button
-              type="button"
-              className={`${styles.hudChip} ${
-                mode === "hatch" ? styles.hudChipActive : ""
-              }`}
-              onClick={() => onModeChange("hatch")}
-            >
-              Hatch
-            </button>
-          </div>
-        ) : null}
         <HudTooltipButton
           label="Reset session"
           placement="top"

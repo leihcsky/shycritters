@@ -25,3 +25,24 @@ jobs:
           name: pages-out
           path: out
           retention-days: 7
+
+  responsive-e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Serve static export
+        run: npx --yes serve out -l 4173 &
+      - name: Wait for server
+        run: npx --yes wait-on http://127.0.0.1:4173
+      - name: Playwright responsive layout
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+        run: npm run test:e2e

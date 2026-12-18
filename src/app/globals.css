@@ -30,6 +30,7 @@ body {
   background: #0f1c16;
   color: var(--sc-text);
   font-family: var(--sc-font-ui);
+  overflow-x: clip;
 }
 
 body {
@@ -60,10 +61,11 @@ button {
 }
 
 .seo-section {
-  max-width: 46rem;
+  max-width: min(46rem, 100%);
   margin: 0 auto;
   padding: 3rem 1.5rem 4.5rem;
   color: #d7e4d4;
+  overflow-x: clip;
 }
 
 .seo-header {
@@ -169,4 +171,73 @@ button {
 .seo-footer p {
   margin: 0;
   font-size: 0.9rem;
+}
+
+.content-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(120% 80% at 10% -10%, rgba(143, 191, 122, 0.16), transparent 55%),
+    radial-gradient(90% 60% at 100% 0%, rgba(183, 214, 239, 0.12), transparent 50%),
+    #0f1c16;
+}
+
+.content-article {
+  padding-top: 1.5rem;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.1rem 1.5rem 0;
+}
+
+.site-brand {
+  font-family: var(--sc-font-display);
+  font-weight: 600;
+  font-size: 1.2rem;
+  color: #f4f7f2;
+  text-decoration: none;
+}
+
+.site-brand:hover {
+  color: var(--sc-accent);
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+}
+
+.site-nav a {
+  color: var(--sc-text-muted);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current="page"] {
+  color: var(--sc-accent);
+}
+
+.site-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-top: 0.85rem;
+}
+
+.site-footer-nav a {
+  font-size: 0.9rem;
+  color: var(--sc-text-muted);
+  text-decoration: none;
+}
+
+.site-footer-nav a:hover {
+  color: var(--sc-accent);
 }

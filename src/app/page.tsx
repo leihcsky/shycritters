@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { ClassroomShell } from "@/components/classroom/ClassroomShell";
 import { HomeJsonLd } from "@/components/seo/HomeJsonLd";
+import { SiteFooter } from "@/components/seo/SiteFooter";
 
 export default function HomePage() {
   return (
@@ -178,7 +180,8 @@ export default function HomePage() {
             in your browser. ShyCritters does not record speech, upload audio,
             identify who made a sound, or keep a history of volume samples.
             Students never sign in. When you End the session or close the tab,
-            the mic is released.
+            the mic is released. Full details are on the{" "}
+            <Link href="/privacy/">Privacy Policy</Link> page.
           </p>
         </section>
 
@@ -234,12 +237,7 @@ export default function HomePage() {
           </p>
         </section>
 
-        <footer className="seo-footer">
-          <p>
-            ShyCritters — a free interactive classroom noise meter for teachers
-            who want quieter work time without turning volume into a contest.
-          </p>
-        </footer>
+        <SiteFooter />
       </article>
     </main>
   );

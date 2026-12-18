@@ -1,8 +1,10 @@
 .shell {
+  /* Size container so the meadow frame can letterbox with cqw/cqh. */
+  container-type: size;
   position: relative;
   width: 100%;
-  min-height: 100dvh;
-  height: 100dvh;
+  min-height: var(--sc-shell-height, 100dvh);
+  height: var(--sc-shell-height, 100dvh);
   overflow: hidden;
   background:
     radial-gradient(ellipse at 30% 20%, rgba(183, 214, 239, 0.35), transparent 55%),
@@ -14,8 +16,8 @@
   position: fixed;
   inset: 0;
   z-index: 40;
-  min-height: 100dvh;
-  height: 100dvh;
+  min-height: var(--sc-shell-height, 100dvh);
+  height: var(--sc-shell-height, 100dvh);
 }
 
 .brand {
@@ -42,12 +44,31 @@
   margin-bottom: 0.15rem;
 }
 
+/*
+ * Scene frame: always the largest 16:9 rectangle that fits inside the shell.
+ * MeadowEngine paints a fixed 1600×900 bitmap; egg + canvas share this box so
+ * coordinates stay aligned. Letterbox bars use the shell background — never
+ * stretch the meadow to fill a portrait phone.
+ */
 .viewport {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  /* Largest 16:9 rect inside the shell (shell ≈ window for the classroom). */
+  width: min(100%, calc(var(--sc-shell-height, 100dvh) * 16 / 9));
+  height: min(var(--sc-shell-height, 100dvh), calc(100% * 9 / 16));
+  overflow: hidden;
 }
 
-/* Phase 4A.5 meadow canvas. Bitmap is 1600×900; CSS scales the element. */
+@supports (width: 1cqw) {
+  .viewport {
+    width: min(100%, calc(100cqh * 16 / 9));
+    height: min(100%, calc(100cqw * 9 / 16));
+  }
+}
+
+/* Phase 4A.5 meadow canvas. Bitmap is 1600×900; CSS scales inside the 16:9 frame. */
 .meadowCanvas {
   position: absolute;
   inset: 0;
@@ -55,6 +76,7 @@
   height: 100%;
   display: block;
   pointer-events: none;
+  object-fit: fill; /* frame is already 16:9 — fill is isometric, not stretch */
 }
 
 .sceneLayer {
@@ -498,8 +520,8 @@
 .meterFill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--sc-forest-soft), var(--sc-accent));
-  transition: width 0.12s linear;
+  background: linear-gradient(90deg, #5fbf78, #8fd49a);
+  transition: width 0.12s linear, background 0.2s ease;
   overflow: hidden;
 }
 
@@ -753,7 +775,7 @@
 }
 
 .meterOver .meterFill {
-  background: linear-gradient(90deg, #e08a7a, #e6c36a);
+  background: linear-gradient(90deg, #e08a5a, #e05a4a);
 }
 
 @media (max-width: 720px) {
@@ -772,9 +794,106 @@
 
   .hudBottomCenter {
     flex-wrap: wrap;
-    max-width: calc(100% - 6rem);
+    max-width: calc(100% - 5.5rem);
+    gap: 0.35rem;
   }
 
+  .hudTopLeft,
+  .hudTopRight,
+  .hudBottomLeft,
+  .hudBottomRight {
+    gap: 0.3rem;
+  }
+
+  .brandCompact {
+    padding: 0.32rem 0.55rem 0.32rem 0.4rem;
+    max-width: min(11.5rem, 46vw);
+  }
+
+  .brandCompactText {
+    font-size: 0.82rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hudBtn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .panel {
+    width: min(24rem, calc(100% - 1rem));
+    max-height: min(72dvh, 34rem);
+    left: calc(0.5rem + var(--sc-safe-left));
+    right: calc(0.5rem + var(--sc-safe-right));
+  }
+
+  .panelRight {
+    top: calc(4rem + var(--sc-safe-top));
+    right: calc(0.5rem + var(--sc-safe-right));
+    left: auto;
+  }
+
+  .egg {
+    width: clamp(56px, 14vw, 96px);
+  }
+}
+
+/* Portrait phones / narrow tablets: tuck chrome against the letterboxed scene. */
+@media (orientation: portrait) and (max-width: 900px) {
+  /*
+   * Letterbox band height ≈ (shell − 16:9 frame) / 2.
+   * Anchor clusters to the scene edges so controls are not stranded
+   * at the far ends of a tall phone screen.
+   */
+  .hudTopLeft,
+  .hudTopRight {
+    top: max(
+      calc(0.45rem + var(--sc-safe-top)),
+      calc((100% - min(100%, 100vw * 9 / 16)) / 2 - 3.15rem)
+    );
+  }
+
+  .hudTopLeft {
+    left: calc(0.55rem + var(--sc-safe-left));
+  }
+
+  .hudTopRight {
+    right: calc(0.55rem + var(--sc-safe-right));
+  }
+
+  .hudBottomLeft,
+  .hudBottomRight,
+  .hudBottomCenter {
+    bottom: max(
+      calc(0.45rem + var(--sc-safe-bottom)),
+      calc((100% - min(100%, 100vw * 9 / 16)) / 2 - 0.2rem)
+    );
+  }
+
+  .hudBottomLeft {
+    left: calc(0.55rem + var(--sc-safe-left));
+  }
+
+  .hudBottomRight {
+    right: calc(0.55rem + var(--sc-safe-right));
+  }
+
+  .hudBottomCenter {
+    max-width: min(22rem, calc(100% - 5rem));
+  }
+
+  .panelRight {
+    top: auto;
+    bottom: max(
+      calc(4.5rem + var(--sc-safe-bottom)),
+      calc((100% - min(100%, 100vw * 9 / 16)) / 2 + 3.75rem)
+    );
+    max-height: min(58dvh, 28rem);
+  }
 }
 
 /* —— Phase 4A.1 / 4A.2 living creatures —— */
@@ -1100,6 +1219,16 @@
   transition: opacity 0.45s ease, visibility 0.45s ease;
 }
 
+.meterCalmLabel {
+  color: #9fe0aa;
+  font-weight: 600;
+}
+
+.meterLoudLabel {
+  color: #ffb4a4;
+  font-weight: 700;
+}
+
 .settingsBody {
   display: flex;
   flex-direction: column;
@@ -1154,12 +1283,23 @@
 .goalMeterFill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #7cb88a, #c9b06a);
-  transition: width 0.12s linear;
+  background: linear-gradient(90deg, #4caf6e, #7dcf8a);
+  transition: width 0.12s linear, background 0.2s ease;
+  box-shadow: 0 0 10px rgba(90, 200, 120, 0.35);
+}
+
+.goalMeterCalm {
+  border-color: rgba(100, 190, 120, 0.35);
+}
+
+.goalMeterOver {
+  border-color: rgba(220, 100, 80, 0.45);
+  background: rgba(60, 20, 16, 0.35);
 }
 
 .goalMeterOver .goalMeterFill {
-  background: linear-gradient(90deg, #c9b06a, #d27a5a);
+  background: linear-gradient(90deg, #e07050, #e04040);
+  box-shadow: 0 0 12px rgba(220, 80, 60, 0.45);
 }
 
 .goalMeterLine {
@@ -1181,8 +1321,27 @@
 }
 
 .goalMeterWarn {
-  color: #ffd7d0;
-  font-weight: 600;
+  color: #ffd0c4;
+  font-weight: 700;
+}
+
+.goalMeterOk {
+  color: #b6efc0;
+  font-weight: 700;
+}
+
+.goalMeterQuietHint {
+  color: #8fd49a;
+}
+
+.goalMeterLoudHint {
+  color: #e08a7a;
+}
+
+.settingsCustomRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .choiceStack {
@@ -1216,8 +1375,13 @@
   color: var(--sc-text-muted);
 }
 
-.choiceCard:hover {
+.choiceCard:hover:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.28);
+}
+
+.choiceCard:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .choiceCardActive {

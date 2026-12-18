@@ -1,6 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -17,7 +23,7 @@ const ui = Source_Sans_3({
 export const metadata: Metadata = {
   title: "Free Classroom Noise Meter for Teachers | ShyCritters",
   description:
-    "Free browser classroom noise meter that rewards quiet with forest critters. No student devices, no login, audio stays on your computer. Set a volume goal and project to the board.",
+    "Teachers: project this free classroom noise meter. Quiet brings forest critters to the board—no student devices, no login, audio stays local.",
   metadataBase: new URL("https://shycritters.com"),
   alternates: {
     canonical: "/",
@@ -45,7 +51,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Free Classroom Noise Meter for Teachers | ShyCritters",
     description:
-      "Project a calm forest meadow that fills with shy critters while your class stays under the volume goal. Free, no student devices, audio stays local.",
+      "Teachers: project this free classroom noise meter. Quiet brings forest critters to the board—no student devices, audio stays local.",
     url: "https://shycritters.com/",
     siteName: "ShyCritters",
     type: "website",
@@ -63,7 +69,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Free Classroom Noise Meter for Teachers | ShyCritters",
     description:
-      "Browser classroom noise meter that rewards quiet with forest critters. Free for teachers — students need nothing.",
+      "Teachers: project this free classroom noise meter. Quiet brings forest critters to the board—no student devices, audio stays local.",
     images: ["/brand/preview-lockup.png"],
   },
 };

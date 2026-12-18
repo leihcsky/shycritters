@@ -32,7 +32,10 @@ import {
   type Phase4AScenario,
 } from "@/lib/class-store/visual-review";
 import { listCreatures } from "@/lib/creature-registry";
-import { MEADOW_CREATURE_IDS } from "@/lib/meadow-engine";
+import {
+  MEADOW_CREATURE_IDS,
+  meadowMaxVisibleForFrame,
+} from "@/lib/meadow-engine";
 import { habitatFullyGrown } from "@/lib/scene-renderer";
 import {
   createGameplayRuntime,
@@ -70,6 +73,8 @@ type PanelId =
 const AUTOSAVE_INTERVAL_MS = 5000;
 /** Milliseconds of inactivity (while running, no panels/banners) before the HUD fades. */
 const CHROME_IDLE_HIDE_MS = 5000;
+/** Brief success / info banners (e.g. discard confirmed) auto-clear after this. */
+const EPHEMERAL_BANNER_MS = 2800;
 
 /** Decor ids in unlock order — drives habitat growth commits. */
 const FOREST_DECOR_ORDER: string[] = [...FOREST_DECOR_BATCH01]
@@ -110,6 +115,7 @@ export function ClassroomShell() {
   const calibrationRef = useRef<CalibrationSession | null>(null);
   const startEpochRef = useRef(0);
   const revealTimerRef = useRef<number | null>(null);
+  const bannerClearTimerRef = useRef<number | null>(null);
   const lastAutosaveMonoMsRef = useRef(0);
   const lastSaveFailMonoMsRef = useRef<number | null>(null);
   const saveErrorBannerRef = useRef<string | null>(null);
@@ -163,7 +169,10 @@ export function ClassroomShell() {
   const [phase4A, setPhase4A] = useState<Phase4AScenario | null>(null);
   const [multiTabWarning, setMultiTabWarning] = useState<string | null>(null);
   const shellRef = useRef<HTMLElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const visualReviewAppliedRef = useRef(false);
+  /** Soft draw cap from the letterboxed scene frame — not discovery totals. */
+  const [frameVisibleCap, setFrameVisibleCap] = useState(MEADOW_MAX_VISIBLE);
 
   sessionRef.current = session;
   settingsRef.current = settings;
@@ -202,6 +211,26 @@ export function ClassroomShell() {
       revealTimerRef.current = null;
     }
   }, []);
+
+  const clearBannerTimer = useCallback(() => {
+    if (bannerClearTimerRef.current != null) {
+      window.clearTimeout(bannerClearTimerRef.current);
+      bannerClearTimerRef.current = null;
+    }
+  }, []);
+
+  /** Show a short-lived status banner that clears itself (unless replaced). */
+  const flashBanner = useCallback(
+    (message: string, ms = EPHEMERAL_BANNER_MS) => {
+      clearBannerTimer();
+      setBanner(message);
+      bannerClearTimerRef.current = window.setTimeout(() => {
+        bannerClearTimerRef.current = null;
+        setBanner((prev) => (prev === message ? null : prev));
+      }, ms);
+    },
+    [clearBannerTimer],
+  );
 
   /**
    * Single release path for audio-related resources: invalidates any in-flight
@@ -323,7 +352,7 @@ export function ClassroomShell() {
             setPendingPrompt((prev) =>
               prev?.egg.eggId === commit.egg.eggId ? null : prev,
             );
-            setBanner("Hatch progress saved.");
+            flashBanner("Hatch progress saved.");
           }
         } else {
           // Keep the commit so Retry stays available.
@@ -337,7 +366,7 @@ export function ClassroomShell() {
         hatchRetryInFlightRef.current = false;
       }
     },
-    [store, bumpProgress],
+    [store, bumpProgress, flashBanner],
   );
 
   const refreshPendingPrompt = useCallback(() => {
@@ -487,6 +516,8 @@ export function ClassroomShell() {
     return store.onPersistStatus(setPersistStatus);
   }, [store]);
 
+  useEffect(() => () => clearBannerTimer(), [clearBannerTimer]);
+
   useEffect(() => {
     const engine = engineRef.current;
     const unsub = engine.subscribe((sample) => {
@@ -533,6 +564,33 @@ export function ClassroomShell() {
     };
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  // Keep shell height aligned with the visual viewport (iOS URL bar) without
+  // restarting the mic or clearing class progress — ResizeObserver on the
+  // meadow frame separately refreshes draw density only.
+  useEffect(() => {
+    const shell = shellRef.current;
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!shell) return;
+
+    const syncShellMetrics = () => {
+      const height =
+        vv && vv.height > 0 ? Math.round(vv.height) : window.innerHeight;
+      shell.style.setProperty("--sc-shell-height", `${height}px`);
+    };
+
+    syncShellMetrics();
+    window.addEventListener("resize", syncShellMetrics);
+    window.addEventListener("orientationchange", syncShellMetrics);
+    vv?.addEventListener("resize", syncShellMetrics);
+    vv?.addEventListener("scroll", syncShellMetrics);
+    return () => {
+      window.removeEventListener("resize", syncShellMetrics);
+      window.removeEventListener("orientationchange", syncShellMetrics);
+      vv?.removeEventListener("resize", syncShellMetrics);
+      vv?.removeEventListener("scroll", syncShellMetrics);
+    };
   }, []);
 
   useEffect(() => {
@@ -708,10 +766,33 @@ export function ClassroomShell() {
   }, [session.egg?.rewardCreatureId]);
 
   // Soft cap on drawn meadow actors; density fixtures (?phase4a=dN) raise it.
+  // Phone / tablet letterbox frames use a lower draw cap so the meadow stays readable.
   const maxVisible = useMemo(() => {
     const density = phase4A ? densityCount(phase4A) : null;
-    return density ?? MEADOW_MAX_VISIBLE;
-  }, [phase4A]);
+    if (density != null) return density;
+    return Math.min(MEADOW_MAX_VISIBLE, frameVisibleCap);
+  }, [phase4A, frameVisibleCap]);
+
+  // Observe the scene frame (not the whole shell) so portrait letterboxing
+  // feeds density without resetting session / mic / progress.
+  useEffect(() => {
+    const node = viewportRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+
+    const apply = (width: number, height: number) => {
+      setFrameVisibleCap(meadowMaxVisibleForFrame(width, height, MEADOW_MAX_VISIBLE));
+    };
+
+    apply(node.clientWidth, node.clientHeight);
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      apply(width, height);
+    });
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []);
 
   // Session creatures only — quiet discovery / hatch spawns.
   // Hatch residents stay in Habitat/codex; they do not auto-appear on Start
@@ -1023,14 +1104,14 @@ export function ClassroomShell() {
       }
       pendingSaveRef.current = null;
       setPendingPrompt(null);
-      setBanner("Saved egg discarded.");
+      flashBanner("Saved egg discarded.");
       return;
     }
 
     if (result.ok) {
       // Nothing matched the saved egg any more — resync with the store.
       refreshPendingPrompt();
-      setBanner("No matching saved egg was found to discard.");
+      flashBanner("No matching saved egg was found to discard.");
       return;
     }
 
@@ -1373,6 +1454,7 @@ export function ClassroomShell() {
   return (
     <section
       ref={shellRef}
+      data-testid="classroom-shell"
       className={`${styles.shell} ${cssImmersive ? styles.shellFullscreen : ""}`}
       aria-label="Shy Critters classroom"
     >
@@ -1392,7 +1474,12 @@ export function ClassroomShell() {
         </div>
       ) : null}
 
-      <div className={styles.viewport} aria-label="Whispering meadow scene">
+      <div
+        ref={viewportRef}
+        className={styles.viewport}
+        data-testid="meadow-viewport"
+        aria-label="Whispering meadow scene"
+      >
         <MeadowScene
           instances={meadowInstances}
           feedbackMode={settings.feedbackMode}
@@ -1656,12 +1743,13 @@ export function ClassroomShell() {
               style={{ left: `${settings.thresholds.partner}%` }}
             />
           </div>
-          <span>{over ? "Loud" : "Calm"}</span>
+          <span className={over ? styles.meterLoudLabel : styles.meterCalmLabel}>
+            {over ? "Loud" : "Calm"}
+          </span>
         </div>
 
         <ClassroomHud
           phase={session.phase}
-          mode={sessionActive ? session.mode : preferredMode}
           className={activeClass.name}
           quietSeconds={session.effectiveQuietSeconds}
           discoveryLabel={discoveryLabel}
@@ -1677,15 +1765,6 @@ export function ClassroomShell() {
                 ? "Finish or cancel microphone calibration before starting."
                 : null
           }
-          onModeChange={(mode) => {
-            if (pendingPrompt) {
-              setBanner(
-                "Continue or discard the unfinished egg before switching modes.",
-              );
-              return;
-            }
-            setPreferredMode(mode);
-          }}
           onStart={() => {
             if (hydrationBlocked) {
               setBanner("Progress is still loading — try again in a moment.");
@@ -1735,15 +1814,17 @@ export function ClassroomShell() {
         <div className={styles.helpBody}>
           <p>
             <strong>Start</strong> opens the microphone and begins a quiet-time
-            session. Choose <strong>Discovery</strong> (critters appear as the
-            room stays calm) or <strong>Hatch</strong> (one egg, one goal)
-            before starting.
+            session. Everyday classes use <strong>Discovery</strong> (critters
+            appear as the room stays calm). Switch to <strong>Hatch</strong>{" "}
+            (one egg, one goal) under Settings → More options when you want that
+            mode.
           </p>
           <p>
             <strong>Settings</strong> shows a volume bar with a goal line, lets
-            you choose what happens when it gets loud, and has{" "}
-            <strong>Show all animals</strong> to preview a full meadow. Nothing
-            permanent is lost when animals hide — they return when it is quiet.
+            you choose what happens when it gets loud, pick Discovery or Hatch,
+            and has <strong>Show all animals</strong> to preview a full meadow.
+            Nothing permanent is lost when animals hide — they return when it is
+            quiet.
           </p>
           <p>
             <strong>Reset</strong> clears the current session only. Hatched
@@ -1771,6 +1852,21 @@ export function ClassroomShell() {
           level={level}
           sessionRunning={sessionActive}
           meadowPreview={meadowPreview}
+          sessionMode={sessionActive ? session.mode : preferredMode}
+          modeChangeEnabled={!sessionActive && !pendingPrompt}
+          onSessionModeChange={(mode) => {
+            if (pendingPrompt) {
+              setBanner(
+                "Continue or discard the unfinished egg before switching modes.",
+              );
+              return;
+            }
+            if (sessionActive) {
+              setBanner("End or Reset the current session before switching modes.");
+              return;
+            }
+            setPreferredMode(mode);
+          }}
           onChange={(patch) => {
             persistSettings(patch);
             if (typeof patch.defaultSfxMuted === "boolean") {

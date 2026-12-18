@@ -84,7 +84,7 @@ export function HomeJsonLd() {
     name: "Free Classroom Noise Meter for Teachers | ShyCritters",
     url: "https://shycritters.com/",
     description:
-      "Free browser classroom noise meter that rewards quiet with forest critters. No student devices, no login, audio stays on your computer.",
+      "Teachers: project this free classroom noise meter. Quiet brings forest critters to the board—no student devices, no login, audio stays local.",
     isPartOf: {
       "@type": "WebSite",
       name: "ShyCritters",
