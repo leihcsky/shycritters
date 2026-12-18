@@ -1,7 +1,19 @@
-# Cloudflare Pages project config (optional local preview via Wrangler).
-# Deploy: connect repo to Cloudflare Pages with build command `npm run build`
-# and output directory `out`.
+# ShyCritters — static assets on Cloudflare Workers (no Worker script).
+#
+# Dashboard build:
+#   Build command:  npm run build
+#   Deploy command: npx wrangler deploy
+#   NODE_VERSION=20
+#
+# Classic Pages (output directory UI, no wrangler deploy):
+#   Build command: npm run build
+#   Output directory: out
+#   (do not use this wrangler.toml's deploy path — or switch to pages deploy)
 
 name = "shycritters"
-compatibility_date = "2024-12-01"
-pages_build_output_dir = "out"
+compatibility_date = "2024-12-18"
+
+# Required for `wrangler deploy` with a static site and no `main` Worker.
+[assets]
+directory = "./out"
+not_found_handling = "404-page"
