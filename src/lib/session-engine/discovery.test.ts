@@ -195,7 +195,8 @@ describe("discovery gameplay", () => {
       const result = tickGameplay({
         session,
         settings: DEFAULT_SETTINGS,
-        smoothed: 40,
+        // Must sit at least recoverDelta (5) under the goal line to recover.
+        smoothed: 30,
         nowMonoMs: 8000 + i * 100,
         runtime,
         roster: listCreatures("forest"),

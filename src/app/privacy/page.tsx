@@ -39,8 +39,8 @@ export default function PrivacyPage() {
             browser’s storage, not in a cloud roster.
           </li>
           <li>
-            The current product does not include third-party advertising or
-            behavioral analytics trackers.
+            The classroom tool does not show ads. Anonymous site analytics may
+            run via Google Tag Manager (see below).
           </li>
         </ul>
       </section>
@@ -102,15 +102,19 @@ export default function PrivacyPage() {
       <section aria-labelledby="privacy-third">
         <h2 id="privacy-third">Third parties, cookies, and analytics</h2>
         <p>
-          The classroom tool does not require a login and, in the current
-          product, does not embed third-party ad networks or behavioral tracking
-          scripts. Hosting providers may see ordinary web-server logs (for
-          example request times and IP addresses) when you load the site; that
-          is separate from the audio processing described above.
+          The classroom tool does not require a login and does not embed
+          third-party advertising networks. We use{" "}
+          <strong>Google Tag Manager</strong> (container{" "}
+          <code>GTM-56992CRV</code>) to load measurement tags that help us
+          understand anonymous site usage (for example page views). Tags loaded
+          through Tag Manager may set cookies or similar identifiers according
+          to Google’s products and your browser settings. Microphone audio and
+          classroom progress are not sent through Tag Manager.
         </p>
         <p>
-          If analytics, advertising, or other third-party services are added
-          later, this policy will be updated before those features ship.
+          Hosting providers may also see ordinary web-server logs (for example
+          request times and IP addresses) when you load the site; that is
+          separate from the local audio processing described above.
         </p>
       </section>
 

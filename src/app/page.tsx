@@ -52,9 +52,10 @@ export default function HomePage() {
               browser asks.
             </li>
             <li>
-              In <strong>Settings</strong>, pick a classroom activity (silent,
-              independent, or partner talk) or drag the volume goal line to
-              match the voice level you want.
+              In <strong>Settings</strong>, set the goal line (1%–99%). Critters
+              keep arriving while the meter stays left of that line — pick a
+              starting point for silent, independent, or partner talk if you
+              want a quick default.
             </li>
             <li>
               Choose what happens when it gets too loud: critters run to cover,
@@ -78,9 +79,10 @@ export default function HomePage() {
         <section aria-labelledby="volume-goals">
           <h2 id="volume-goals">Setting a volume goal for each activity</h2>
           <p>
-            Every microphone and classroom hears differently, so treat the scale
-            as relative to this device. Start with a preset, then nudge the line
-            while the class works at the voice you actually want:
+            Critters keep arriving while the meter stays left of the goal line.
+            The line is a percent from 1% to 99% on this device — not a real
+            decibel reading. Start with a preset, then drag the line to match
+            the voice level you want:
           </p>
           <div className="seo-table-wrap">
             <table>
@@ -98,25 +100,25 @@ export default function HomePage() {
                 <tr>
                   <td>Silent work / tests</td>
                   <td>Almost no talking</td>
-                  <td>Silent preset (lower goal)</td>
+                  <td>About 20% (strict)</td>
                 </tr>
                 <tr>
                   <td>Independent work</td>
                   <td>Quiet whispers OK</td>
-                  <td>Independent preset (default)</td>
+                  <td>About 40% (default)</td>
                 </tr>
                 <tr>
                   <td>Partner talk</td>
                   <td>Conversation voices at tables</td>
-                  <td>Partner preset (higher goal)</td>
+                  <td>About 65% (more room)</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p>
-            If critters hide when the room feels fine, raise the goal. If they
-            never react, lower it. Place the computer where it hears the whole
-            room fairly — not next to the noisiest table or a loud vent.
+            If critters hide when the room feels fine, raise the percent. If
+            they never react, lower it. Place the computer where it hears the
+            whole room fairly — not next to the noisiest table or a loud vent.
           </p>
         </section>
 

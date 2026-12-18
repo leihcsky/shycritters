@@ -20,8 +20,14 @@ describe("volume-math", () => {
   });
 
   it("smooths spikes without instantly matching the sample", () => {
-    const smoothed = smoothRelative(20, 90, 0.4);
+    const smoothed = smoothRelative(20, 90, 0.55);
     expect(smoothed).toBeGreaterThan(20);
     expect(smoothed).toBeLessThan(90);
+  });
+
+  it("maps typical soft classroom speech above a whisper-level reading", () => {
+    // ~−35 dBFS should sit mid-scale with the tighter uncalibrated span.
+    expect(dbfsToRelative(-35)).toBeGreaterThan(40);
+    expect(dbfsToRelative(-35)).toBeLessThan(70);
   });
 });

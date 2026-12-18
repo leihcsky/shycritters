@@ -75,9 +75,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   feedbackMode: "shy",
   classroomActivity: "independent",
   thresholds: {
-    silent: 25,
-    independent: 40,
-    partner: 60,
+    silent: 12,
+    independent: 25,
+    partner: 40,
   },
   discovery: {
     firstAppearSeconds: 15,
@@ -96,16 +96,28 @@ export const DEFAULT_SETTINGS: AppSettings = {
   locale: "en",
 };
 
+/**
+ * Comfort ceiling (goal line) — animals appear while the meter stays at or
+ * left of this percent. Teachers can set 1–99.
+ */
+export function clampVolumeGoalPercent(value: number): number {
+  if (!Number.isFinite(value)) return 40;
+  return Math.min(99, Math.max(1, Math.round(value)));
+}
+
 /** Apply activity preset — each mode has a distinct over-limit (partner field). */
 export function thresholdsForActivity(activity: ClassroomActivity): VolumeThresholds {
   switch (activity) {
     case "silent":
-      return { silent: 15, independent: 25, partner: 35 };
+      // Strict: quiet work / tests
+      return { silent: 8, independent: 14, partner: clampVolumeGoalPercent(20) };
     case "partner":
-      return { silent: 30, independent: 50, partner: 75 };
+      // Room for conversation voices
+      return { silent: 20, independent: 40, partner: clampVolumeGoalPercent(65) };
     case "independent":
     default:
-      return { silent: 25, independent: 40, partner: 60 };
+      // Everyday whispers OK
+      return { silent: 12, independent: 25, partner: clampVolumeGoalPercent(40) };
   }
 }
 

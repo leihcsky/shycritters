@@ -10,6 +10,7 @@ import {
   activityLabel,
   clampDiscoveryFirstSeconds,
   clampDiscoverySubsequentSeconds,
+  clampVolumeGoalPercent,
   DISCOVERY_PACE_PRESETS,
   HATCH_MODE_PRESETS,
   thresholdsForActivity,
@@ -79,14 +80,16 @@ export function SettingsPanel({
           Volume goal
         </h3>
         <p className={styles.settingsLead}>
-          Green = under the goal (animals can appear). Red = over the line —
-          stay there a few seconds and critters get shy.
+          Critters keep arriving while the meter stays{" "}
+          <strong>left of the goal line ({limit}%)</strong>. Drift past the
+          line for a few seconds and they get shy. Lower % = quieter class;
+          higher % = more talking allowed.
         </p>
 
         <div
           className={`${styles.goalMeter} ${over ? styles.goalMeterOver : styles.goalMeterCalm}`}
           role="img"
-          aria-label={`Room volume ${Math.round(fill)} of 100. Goal ${limit}. ${over ? "Too loud" : "Calm"}`}
+          aria-label={`Room volume ${Math.round(fill)} percent. Goal line ${limit} percent. ${over ? "Right of the line — too loud" : "Left of the line — calm"}`}
         >
           <div className={styles.goalMeterTrack}>
             <div
@@ -96,20 +99,45 @@ export function SettingsPanel({
             <div
               className={styles.goalMeterLine}
               style={{ left: `${limit}%` }}
-              title={`Goal: ${limit}`}
+              title={`Goal line ${limit}%`}
             />
           </div>
           <div className={styles.goalMeterLabels}>
-            <span className={styles.goalMeterQuietHint}>Quiet</span>
+            <span className={styles.goalMeterQuietHint}>Quiet · left</span>
             <span className={over ? styles.goalMeterWarn : styles.goalMeterOk}>
-              {over ? "Too loud — red" : "Calm — green"}
+              {over
+                ? `Over the line (${Math.round(fill)}%)`
+                : `Under the line (${limit}%)`}
             </span>
-            <span className={styles.goalMeterLoudHint}>Loud</span>
+            <span className={styles.goalMeterLoudHint}>Loud · right</span>
           </div>
         </div>
 
+        <label className={styles.settingsLabel} htmlFor="volume-limit">
+          Goal line: {limit}%
+        </label>
+        <input
+          id="volume-limit"
+          type="range"
+          min={1}
+          max={99}
+          value={limit}
+          onChange={(e) =>
+            onChange({
+              thresholds: {
+                ...settings.thresholds,
+                partner: clampVolumeGoalPercent(Number(e.target.value)),
+              },
+            })
+          }
+        />
+        <p className={styles.hint}>
+          Drag anywhere from 1% to 99%. Short spikes (a knock, a dropped book)
+          are ignored — the room has to stay right of the line for a moment.
+        </p>
+
         <label className={styles.settingsLabel} htmlFor="classroom-activity">
-          Classroom activity
+          Quick starting point
         </label>
         <select
           id="classroom-activity"
@@ -122,33 +150,20 @@ export function SettingsPanel({
             });
           }}
         >
-          <option value="silent">Silent work — very quiet</option>
-          <option value="independent">Independent work — whispers OK</option>
-          <option value="partner">Partner talk — conversation voices</option>
+          <option value="silent">
+            Silent work — about {thresholdsForActivity("silent").partner}%
+          </option>
+          <option value="independent">
+            Independent work — about{" "}
+            {thresholdsForActivity("independent").partner}%
+          </option>
+          <option value="partner">
+            Partner talk — about {thresholdsForActivity("partner").partner}%
+          </option>
         </select>
-
-        <label className={styles.settingsLabel} htmlFor="volume-limit">
-          Drag the goal line: {limit}
-        </label>
-        <input
-          id="volume-limit"
-          type="range"
-          min={20}
-          max={95}
-          value={limit}
-          onChange={(e) =>
-            onChange({
-              thresholds: {
-                ...settings.thresholds,
-                partner: Number(e.target.value),
-              },
-            })
-          }
-        />
         <p className={styles.hint}>
-          Preset: {activityLabel(settings.classroomActivity)}. Short noises
-          (door knocks, a dropped book) are ignored — the room has to stay over
-          the line for a bit.
+          Presets only move the goal line. Current:{" "}
+          {activityLabel(settings.classroomActivity)} at {limit}%.
         </p>
       </section>
 

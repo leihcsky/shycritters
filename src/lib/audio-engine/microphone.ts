@@ -1,7 +1,14 @@
 import type { VolumeCalibration } from "./calibration";
 import { calibrationMatchesDevice } from "./calibration";
 import type { AudioEngineError, VolumeSource } from "./types";
-import { dbfsToRelative, rmsToDbfs, smoothRelative, type VolumeSample } from "./volume-math";
+import {
+  DEFAULT_CEILING_DBFS,
+  DEFAULT_FLOOR_DBFS,
+  dbfsToRelative,
+  rmsToDbfs,
+  smoothRelative,
+  type VolumeSample,
+} from "./volume-math";
 
 export interface MicrophoneConstraintNotes {
   requested: MediaTrackConstraints;
@@ -252,7 +259,8 @@ export function createMicrophoneVolumeSource(
           peak = Math.max(peak, Math.abs(v));
         }
         const rms = Math.sqrt(sumSquares / timeDomain.length);
-        const dbfs = rmsToDbfs(Math.max(rms, peak * 0.5));
+        // Blend peak so brief consonants register without ignoring RMS.
+        const dbfs = rmsToDbfs(Math.max(rms, peak * 0.7));
 
         let calibration = options.getCalibration?.() ?? null;
         if (!calibrationMatchesDevice(calibration, deviceId)) {
@@ -260,8 +268,8 @@ export function createMicrophoneVolumeSource(
         }
         const relative = dbfsToRelative(
           dbfs,
-          calibration?.floorDbfs ?? -60,
-          calibration?.ceilingDbfs ?? -10,
+          calibration?.floorDbfs ?? DEFAULT_FLOOR_DBFS,
+          calibration?.ceilingDbfs ?? DEFAULT_CEILING_DBFS,
         );
         smoothed = smoothRelative(smoothed, relative);
         level = smoothed;

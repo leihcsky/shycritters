@@ -1735,7 +1735,7 @@ export function ClassroomShell() {
         >
           <div
             className={`${styles.meter} ${over ? styles.meterOver : ""}`}
-            title="Keep the bar under the white line"
+            title={`Stay left of the ${settings.thresholds.partner}% goal line`}
           >
             <div className={styles.meterFill} style={{ width: `${level}%` }} />
             <div

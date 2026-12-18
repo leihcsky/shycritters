@@ -11,15 +11,15 @@ describe("noise-policy", () => {
 
   it("classifies relative bands", () => {
     expect(classifyBand(10, thresholds)).toBe("silent");
-    expect(classifyBand(30, thresholds)).toBe("independent");
-    expect(classifyBand(50, thresholds)).toBe("partner");
-    expect(classifyBand(70, thresholds)).toBe("over");
+    expect(classifyBand(20, thresholds)).toBe("independent");
+    expect(classifyBand(35, thresholds)).toBe("partner");
+    expect(classifyBand(55, thresholds)).toBe("over");
   });
 
   it("uses distinct comfort limits per classroom activity", () => {
-    expect(activityLimit(thresholdsForActivity("silent"))).toBe(35);
-    expect(activityLimit(thresholdsForActivity("independent"))).toBe(60);
-    expect(activityLimit(thresholdsForActivity("partner"))).toBe(75);
+    expect(activityLimit(thresholdsForActivity("silent"))).toBe(20);
+    expect(activityLimit(thresholdsForActivity("independent"))).toBe(40);
+    expect(activityLimit(thresholdsForActivity("partner"))).toBe(65);
   });
 
   it("skips accumulation while over threshold", () => {
@@ -36,13 +36,15 @@ describe("noise-policy", () => {
   });
 
   it("mild timer includes continuous clear-over time", () => {
-    // 2s mild (65) + 1s clear (85) => mild=3000 triggers
+    // Mild-only level (just over the line) then clear-over (+20).
+    const mildLevel = activityLimit(thresholds) + 5;
+    const clearLevel = activityLimit(thresholds) + 25;
     let mild = 0;
     let clear = 0;
     let triggered = false;
     for (let i = 0; i < 20; i++) {
       const r = evaluateNoiseTick({
-        smoothed: 65,
+        smoothed: mildLevel,
         thresholds,
         mildOverElapsedMs: mild,
         clearOverElapsedMs: clear,
@@ -56,7 +58,7 @@ describe("noise-policy", () => {
     expect(mild).toBe(2000);
     for (let i = 0; i < 10; i++) {
       const r = evaluateNoiseTick({
-        smoothed: 85,
+        smoothed: clearLevel,
         thresholds,
         mildOverElapsedMs: mild,
         clearOverElapsedMs: clear,
@@ -74,11 +76,13 @@ describe("noise-policy", () => {
   });
 
   it("brief clear spike after mild does not fire until a full condition is met", () => {
+    const mildLevel = activityLimit(thresholds) + 5;
+    const clearLevel = activityLimit(thresholds) + 25;
     let mild = 0;
     let clear = 0;
     for (let i = 0; i < 25; i++) {
       const r = evaluateNoiseTick({
-        smoothed: 65,
+        smoothed: mildLevel,
         thresholds,
         mildOverElapsedMs: mild,
         clearOverElapsedMs: clear,
@@ -92,7 +96,7 @@ describe("noise-policy", () => {
     }
     expect(mild).toBe(2500);
     const spike = evaluateNoiseTick({
-      smoothed: 85,
+      smoothed: clearLevel,
       thresholds,
       mildOverElapsedMs: mild,
       clearOverElapsedMs: clear,
@@ -108,7 +112,7 @@ describe("noise-policy", () => {
 
   it("clear-over alone triggers after continuous 1s", () => {
     const hit = evaluateNoiseTick({
-      smoothed: 85,
+      smoothed: activityLimit(thresholds) + 25,
       thresholds,
       mildOverElapsedMs: 900,
       clearOverElapsedMs: 1000,
@@ -123,7 +127,7 @@ describe("noise-policy", () => {
 
   it("accumulates during recovery wait below limit-5", () => {
     const result = evaluateNoiseTick({
-      smoothed: 50,
+      smoothed: 30,
       thresholds,
       mildOverElapsedMs: 0,
       clearOverElapsedMs: 0,
@@ -136,7 +140,7 @@ describe("noise-policy", () => {
 
   it("recovers after sustained below-threshold band", () => {
     const result = evaluateNoiseTick({
-      smoothed: 50,
+      smoothed: 30,
       thresholds,
       mildOverElapsedMs: 0,
       clearOverElapsedMs: 0,
