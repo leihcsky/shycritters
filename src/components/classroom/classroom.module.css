@@ -45,30 +45,22 @@
 }
 
 /*
- * Scene frame stays 16:9 (MeadowEngine bitmap + egg share this box).
- * Desktop / landscape: COVER the shell (may crop edges) so projectors stay
- * immersive — no side letterbox bars on wide PC windows.
- * Portrait phones: CONTAIN (letterbox) so the meadow is not stretched tall.
+ * Desktop / landscape / projector: unchanged from pre-responsive — fill the
+ * shell (inset 0) so the full meadow art is visible on typical 16:9 displays.
+ * Portrait phones only: letterbox a 16:9 frame so the bitmap is not stretched.
  */
 .viewport {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: max(100%, calc(var(--sc-shell-height, 100dvh) * 16 / 9));
-  height: max(var(--sc-shell-height, 100dvh), calc(100% * 9 / 16));
+  inset: 0;
   overflow: hidden;
-}
-
-@supports (width: 1cqw) {
-  .viewport {
-    width: max(100%, calc(100cqh * 16 / 9));
-    height: max(100%, calc(100cqw * 9 / 16));
-  }
 }
 
 @media (orientation: portrait) and (max-width: 900px) {
   .viewport {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
     width: min(100%, calc(var(--sc-shell-height, 100dvh) * 16 / 9));
     height: min(var(--sc-shell-height, 100dvh), calc(100% * 9 / 16));
   }
@@ -81,7 +73,7 @@
   }
 }
 
-/* Phase 4A.5 meadow canvas. Bitmap is 1600×900; CSS scales inside the 16:9 frame. */
+/* Phase 4A.5 meadow canvas. Bitmap is 1600×900; CSS scales to the frame. */
 .meadowCanvas {
   position: absolute;
   inset: 0;
@@ -89,7 +81,6 @@
   height: 100%;
   display: block;
   pointer-events: none;
-  object-fit: fill; /* frame is already 16:9 — fill is isometric, not stretch */
 }
 
 .sceneLayer {

@@ -9,7 +9,7 @@ On phone portrait (and other non-16:9 shells), the Whispering Meadow appeared ve
 
 ### Root cause
 
-`MeadowEngine` always paints a fixed **1600×900** bitmap. Production CSS put `.viewport` / `.meadowCanvas` at `inset: 0; width/height: 100%`, stretching that bitmap to the full shell (often ~9:16 on phones). There was no letterbox / `aspect-ratio` frame.
+`MeadowEngine` always paints a fixed **1600×900** bitmap. Production CSS put `.viewport` / `.meadowCanvas` at `inset: 0; width/height: 100%`. That is correct for typical PC/projector 16:9 shells, but on phone portrait (~9:16) it stretched the art. The fix scopes letterboxing to portrait phones only and leaves desktop fill behavior alone.
 
 Egg overlays use percentages of `.viewport`, so fixing only `object-fit` on the canvas without shrinking the viewport would have desynced the egg from the grass.
 
@@ -19,7 +19,7 @@ Desktop 16:9 / projector sizes were already close to correct (frame ratio ≈ 1.
 
 | Area | Change |
 | --- | --- |
-| Scene frame | `.viewport` stays **16:9**. Desktop/landscape uses **cover** (fill shell, may crop) so PC/projector stay immersive; portrait phones use **contain** (letterbox) so the meadow is not stretched |
+| Scene frame | **Desktop/landscape unchanged** (`inset: 0` fill — full art on PC/projector). **Portrait phones only** letterbox a 16:9 frame so the meadow is not stretched |
 | Canvas | Still fills the frame; frame is already 16:9 so fill is isometric |
 | Coordinates | Egg + canvas remain children of the same frame — one mapping |
 | Fallback | Without container queries, use `100dvh` / `100vw` formulas (same as phase-4a4 demo) |
