@@ -45,26 +45,39 @@
 }
 
 /*
- * Scene frame: always the largest 16:9 rectangle that fits inside the shell.
- * MeadowEngine paints a fixed 1600×900 bitmap; egg + canvas share this box so
- * coordinates stay aligned. Letterbox bars use the shell background — never
- * stretch the meadow to fill a portrait phone.
+ * Scene frame stays 16:9 (MeadowEngine bitmap + egg share this box).
+ * Desktop / landscape: COVER the shell (may crop edges) so projectors stay
+ * immersive — no side letterbox bars on wide PC windows.
+ * Portrait phones: CONTAIN (letterbox) so the meadow is not stretched tall.
  */
 .viewport {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  /* Largest 16:9 rect inside the shell (shell ≈ window for the classroom). */
-  width: min(100%, calc(var(--sc-shell-height, 100dvh) * 16 / 9));
-  height: min(var(--sc-shell-height, 100dvh), calc(100% * 9 / 16));
+  width: max(100%, calc(var(--sc-shell-height, 100dvh) * 16 / 9));
+  height: max(var(--sc-shell-height, 100dvh), calc(100% * 9 / 16));
   overflow: hidden;
 }
 
 @supports (width: 1cqw) {
   .viewport {
-    width: min(100%, calc(100cqh * 16 / 9));
-    height: min(100%, calc(100cqw * 9 / 16));
+    width: max(100%, calc(100cqh * 16 / 9));
+    height: max(100%, calc(100cqw * 9 / 16));
+  }
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .viewport {
+    width: min(100%, calc(var(--sc-shell-height, 100dvh) * 16 / 9));
+    height: min(var(--sc-shell-height, 100dvh), calc(100% * 9 / 16));
+  }
+
+  @supports (width: 1cqw) {
+    .viewport {
+      width: min(100%, calc(100cqh * 16 / 9));
+      height: min(100%, calc(100cqw * 9 / 16));
+    }
   }
 }
 

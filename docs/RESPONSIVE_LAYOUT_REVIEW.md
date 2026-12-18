@@ -19,7 +19,7 @@ Desktop 16:9 / projector sizes were already close to correct (frame ratio ≈ 1.
 
 | Area | Change |
 | --- | --- |
-| Scene frame | `.viewport` is the largest **16:9** rectangle inside the shell (`min(100%, 100cqh×16/9)` × `min(100%, 100cqw×9/16)`), centered; shell background forms letterbox bars |
+| Scene frame | `.viewport` stays **16:9**. Desktop/landscape uses **cover** (fill shell, may crop) so PC/projector stay immersive; portrait phones use **contain** (letterbox) so the meadow is not stretched |
 | Canvas | Still fills the frame; frame is already 16:9 so fill is isometric |
 | Coordinates | Egg + canvas remain children of the same frame — one mapping |
 | Fallback | Without container queries, use `100dvh` / `100vw` formulas (same as phase-4a4 demo) |

@@ -23,8 +23,10 @@ test.describe("meadow scene aspect ratio", () => {
       await page.waitForTimeout(400);
 
       const measure = await page.evaluate(() => {
+        const shell = document.querySelector("[data-testid='classroom-shell']");
         const frame = document.querySelector("[data-testid='meadow-viewport']");
         const canvas = frame?.querySelector("canvas");
+        const shellRect = shell?.getBoundingClientRect();
         const frameRect = frame?.getBoundingClientRect();
         const canvasRect = canvas?.getBoundingClientRect();
         const ratio = (r: DOMRect | undefined) =>
@@ -34,10 +36,14 @@ test.describe("meadow scene aspect ratio", () => {
           canvasRatio: ratio(canvasRect ?? undefined),
           frameW: frameRect?.width ?? 0,
           frameH: frameRect?.height ?? 0,
+          shellW: shellRect?.width ?? 0,
+          shellH: shellRect?.height ?? 0,
           scrollWidth: document.documentElement.scrollWidth,
           clientWidth: document.documentElement.clientWidth,
         };
       });
+
+      const portraitPhone = vp.height > vp.width && vp.width <= 900;
 
       expect(measure.frameW).toBeGreaterThan(100);
       expect(measure.frameH).toBeGreaterThan(100);
@@ -49,6 +55,16 @@ test.describe("meadow scene aspect ratio", () => {
       );
       // No horizontal page overflow from the classroom chrome.
       expect(measure.scrollWidth).toBeLessThanOrEqual(measure.clientWidth + 1);
+
+      if (portraitPhone) {
+        // Contain: frame fits inside the shell (letterbox OK).
+        expect(measure.frameW).toBeLessThanOrEqual(measure.shellW + 1);
+        expect(measure.frameH).toBeLessThanOrEqual(measure.shellH + 1);
+      } else {
+        // Cover: frame fills the shell (may extend past one axis and crop).
+        expect(measure.frameW + 1).toBeGreaterThanOrEqual(measure.shellW);
+        expect(measure.frameH + 1).toBeGreaterThanOrEqual(measure.shellH);
+      }
     });
   }
 });
