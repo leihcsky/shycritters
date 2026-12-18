@@ -43,7 +43,7 @@ export default function HelpPage() {
           </li>
           <li>
             Choose what happens when it gets too loud (hide, pause, or rest),
-            then use <strong>Fullscreen</strong> so the meadow fills the board.
+            then use <strong>Fullscreen</strong> so the scene fills the board.
           </li>
         </ol>
         <p>
@@ -77,11 +77,11 @@ export default function HelpPage() {
             stay loud for a few seconds and critters get shy.
           </li>
           <li>
-            <strong>How often animals appear</strong> — lively, normal, relaxed,
+            <strong>How often critters appear</strong> — lively, normal, relaxed,
             or a custom pace.
           </li>
           <li>
-            <strong>Show all animals</strong> — preview a full meadow before you
+            <strong>Show all critters</strong> — preview a full scene before you
             project; it does not save permanent progress.
           </li>
           <li>

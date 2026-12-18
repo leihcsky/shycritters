@@ -5,7 +5,7 @@ import { ContentPage } from "@/components/seo/ContentPage";
 export const metadata: Metadata = {
   title: "About ShyCritters | Classroom Noise Meter",
   description:
-    "ShyCritters is a free classroom noise meter for teachers: project a calm meadow, keep audio local, and need no student devices. Independent of Shy Safari.",
+    "ShyCritters is a free classroom noise meter for teachers: project a calm classroom scene, keep audio local, and need no student devices. Independent of Shy Safari.",
   alternates: {
     canonical: "/about/",
   },

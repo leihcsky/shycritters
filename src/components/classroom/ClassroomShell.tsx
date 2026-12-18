@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   CalibrationSession,
   DefaultAudioEngine,
@@ -71,6 +72,7 @@ import { FloatingPanel } from "./FloatingPanel";
 import { HabitatPanel } from "./HabitatPanel";
 import { MeadowScene } from "./MeadowScene";
 import { SettingsPanel } from "./SettingsPanel";
+import { WelcomeStartCard } from "./WelcomeStartCard";
 import styles from "./classroom.module.css";
 
 /** On-screen meadow cap — separate from cumulative discovery count. */
@@ -150,10 +152,12 @@ export function ClassroomShell() {
   const [preferredMode, setPreferredMode] = useState<"discovery" | "hatch">(
     "discovery",
   );
+  /** First-visit Start card — hidden after a successful start until refresh. */
+  const [welcomeIntroDone, setWelcomeIntroDone] = useState(false);
   const [level, setLevel] = useState(0);
   const [pattern, setPattern] = useState<SimulatedVolumePattern>("quiet");
   const [panel, setPanel] = useState<PanelId>(null);
-  /** Settings “Show all animals” peek — does not write class progress. */
+  /** Settings “Show all critters” peek — does not write class progress. */
   const [meadowPreview, setMeadowPreview] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [cssImmersive, setCssImmersive] = useState(false);
@@ -999,6 +1003,7 @@ export function ClassroomShell() {
       });
       setSession(granted);
       sessionRef.current = granted;
+      setWelcomeIntroDone(true);
       setBanner(null);
     } catch (err) {
       if (epoch !== startEpochRef.current) return;
@@ -1417,6 +1422,33 @@ export function ClassroomShell() {
       session.egg.revealState === "awaiting");
   const canShowDeferred =
     session.egg?.completed && session.egg.revealState === "deferred";
+  const showWelcomeStart =
+    !welcomeIntroDone &&
+    (session.phase === "idle" || session.phase === "error") &&
+    !phase4A &&
+    panel === null &&
+    !pendingPrompt &&
+    !confirmDiscard &&
+    hydrationStatus !== "error" &&
+    !showReveal;
+
+  function requestSessionStart() {
+    if (hydrationBlocked) {
+      setBanner("Progress is still loading — try again in a moment.");
+      return;
+    }
+    if (calibrating) {
+      setBanner(
+        "Finish or cancel microphone calibration before starting.",
+      );
+      return;
+    }
+    if (pendingPrompt) {
+      void handleStart({ continuePending: true });
+      return;
+    }
+    void handleStart();
+  }
 
   // Auto-hide: only while quietly running with nothing that needs attention.
   const idleHideEligible =
@@ -1624,7 +1656,7 @@ export function ClassroomShell() {
         ) : null}
         {sceneHabitat.fullyGrown ? (
           <div className={styles.habitatGrownBadge} role="status">
-            All meadow decor unlocked
+            All habitat decor unlocked
           </div>
         ) : null}
       </div>
@@ -1662,6 +1694,32 @@ export function ClassroomShell() {
             </button>
           ) : null}
         </div>
+      ) : null}
+
+      {showWelcomeStart ? (
+        <>
+          <div className={styles.welcomeBackdrop} aria-hidden />
+          <WelcomeStartCard
+            startDisabled={calibrating || hydrationBlocked}
+            startLabel={
+              hydrationBlocked
+                ? "Loading…"
+                : session.phase === "error"
+                  ? "Try Start again"
+                  : "Start"
+            }
+            simulated={settings.useSimulatedInput}
+            hatchMode={preferredMode === "hatch"}
+            micError={
+              session.phase === "error"
+                ? session.errorMessage ??
+                  "The microphone could not start. Press Start to try again."
+                : null
+            }
+            reducedMotion={settings.reducedMotion}
+            onStart={requestSessionStart}
+          />
+        </>
       ) : null}
 
       {showReveal && rewardVisual ? (
@@ -1827,7 +1885,7 @@ export function ClassroomShell() {
       >
         {meadowPreview ? (
           <div className={styles.previewBadge} role="status">
-            Meadow preview — open Settings to clear
+            Scene preview — open Settings to clear
           </div>
         ) : null}
 
@@ -1867,23 +1925,7 @@ export function ClassroomShell() {
                 ? "Finish or cancel microphone calibration before starting."
                 : null
           }
-          onStart={() => {
-            if (hydrationBlocked) {
-              setBanner("Progress is still loading — try again in a moment.");
-              return;
-            }
-            if (calibrating) {
-              setBanner(
-                "Finish or cancel microphone calibration before starting.",
-              );
-              return;
-            }
-            if (pendingPrompt) {
-              void handleStart({ continuePending: true });
-              return;
-            }
-            void handleStart();
-          }}
+          onStart={requestSessionStart}
           onPause={handlePause}
           onResume={handleResume}
           onEnd={() => {
@@ -1924,8 +1966,8 @@ export function ClassroomShell() {
           <p>
             <strong>Settings</strong> shows a volume bar with a goal line, lets
             you choose what happens when it gets loud, pick Discovery or Hatch,
-            and has <strong>Show all animals</strong> to preview a full meadow.
-            Nothing permanent is lost when animals hide — they return when it is
+            and has <strong>Show all critters</strong> to preview a full scene.
+            Nothing permanent is lost when critters hide — they return when it is
             quiet.
           </p>
           <p>
@@ -1941,6 +1983,11 @@ export function ClassroomShell() {
             the controls visible.
           </p>
           <p>Sound effects default is in Settings.</p>
+          <p className={styles.helpMore}>
+            Need the longer version? Open the{" "}
+            <Link href="/help/">full Help page</Link> for Start, Settings,
+            Discovery vs Hatch, and progress tips.
+          </p>
         </div>
       </FloatingPanel>
 

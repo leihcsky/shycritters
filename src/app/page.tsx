@@ -27,7 +27,7 @@ export default function HomePage() {
             A classroom noise meter turns the microphone on your classroom
             computer into a shared visual cue. Instead of repeating “shh,” you
             give the class a clear goal: stay under the line on the volume bar
-            and the meadow fills with life. Cross the line for too long and
+            and the scene fills with life. Cross the line for too long and
             critters get shy — one by one they show a warning, then slip toward
             cover. When the room settles, they can drip back, and quiet time
             keeps earning new discoveries.
@@ -59,7 +59,7 @@ export default function HomePage() {
             </li>
             <li>
               Choose what happens when it gets too loud: critters run to cover,
-              the scene pauses, or they rest — then go fullscreen so the meadow
+              the session pauses, or they rest — then go fullscreen so the scene
               fills the board.
             </li>
             <li>
@@ -139,7 +139,7 @@ export default function HomePage() {
           <p>
             Many classroom noise meters flash red, bounce, or score the class for
             being loud. That can turn volume into a game of its own. ShyCritters
-            rewards calm work instead: the meadow is the feedback. Beyond a live
+            rewards calm work instead: the scene is the feedback. Beyond a live
             meter, teachers also get durable class progress that stays on the
             device:
           </p>
@@ -154,7 +154,7 @@ export default function HomePage() {
               dedicated Hatch Mode with a clear quiet-time target.
             </li>
             <li>
-              <strong>Habitat growth</strong> — effective quiet unlocks meadow
+              <strong>Habitat growth</strong> — effective quiet unlocks habitat
               decor over time for that class.
             </li>
             <li>
@@ -165,7 +165,7 @@ export default function HomePage() {
             <li>
               <strong>Teacher controls</strong> — volume goal line, loud
               reaction (hide / pause / rest), appear pace, optional mic setup,
-              and a “show all animals” preview before you project.
+              and a “show all critters” preview before you project.
             </li>
           </ul>
           <p>
@@ -214,11 +214,11 @@ export default function HomePage() {
             microphone — the honest approach for an uncalibrated browser mic.
           </p>
 
-          <h3>Will a sneeze scare every animal away?</h3>
+          <h3>Will a sneeze scare every critter away?</h3>
           <p>
             Brief noises are meant to be ignored. The room must stay over the
             goal for a short stretch before critters react, and when they do,
-            they leave one at a time rather than clearing the whole meadow at
+            they leave one at a time rather than clearing the whole scene at
             once.
           </p>
 
@@ -233,7 +233,7 @@ export default function HomePage() {
           <h3>How is this different from a bouncing noise meter?</h3>
           <p>
             Bouncing or flashing meters show how loud the room is, which can
-            make noise more interesting. ShyCritters shows a calm meadow that
+            make noise more interesting. ShyCritters shows a calm scene that
             grows when the class stays under the goal — the reward is what
             appears on the board, not a score to beat.
           </p>

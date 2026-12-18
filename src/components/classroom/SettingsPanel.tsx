@@ -176,7 +176,7 @@ export function SettingsPanel({
             [
               {
                 value: "shy" as FeedbackMode,
-                title: "Animals run to cover",
+                title: "Critters run to cover",
                 body: "One by one they show a ! then hide. When it’s calm, they drip back slowly — not all at once.",
               },
               {
@@ -186,7 +186,7 @@ export function SettingsPanel({
               },
               {
                 value: "sleepy" as FeedbackMode,
-                title: "Animals rest",
+                title: "Critters rest",
                 body: "They settle into a sleepy pose until the room calms down.",
               },
             ] as const
@@ -211,7 +211,7 @@ export function SettingsPanel({
 
       <section className={styles.settingsSection} aria-labelledby="pace-heading">
         <h3 id="pace-heading" className={styles.settingsHeading}>
-          How often animals appear
+          How often critters appear
         </h3>
         <select
           id="discovery-interval"
@@ -256,7 +256,7 @@ export function SettingsPanel({
         {!isPacePreset(settings.discovery.subsequentAppearSeconds) ? (
           <div className={styles.settingsCustomRow}>
             <label className={styles.settingsLabel} htmlFor="discovery-custom-min">
-              Minutes between later animals
+              Minutes between later critters
             </label>
             <input
               id="discovery-custom-min"
@@ -285,7 +285,7 @@ export function SettingsPanel({
         ) : null}
 
         <label className={styles.settingsLabel} htmlFor="discovery-first">
-          First animal after (quiet seconds)
+          First critter after (quiet seconds)
         </label>
         <input
           id="discovery-first"
@@ -314,18 +314,18 @@ export function SettingsPanel({
 
       <section className={styles.settingsSection} aria-labelledby="preview-heading">
         <h3 id="preview-heading" className={styles.settingsHeading}>
-          Try the meadow
+          Try the scene
         </h3>
         <p className={styles.settingsLead}>
-          Peek at a full clearing with every forest critter — handy before you
-          project to the class.
+          Peek at a full scene with every critter — handy before you project to
+          the class.
         </p>
         <button
           type="button"
           className={`${styles.btn} ${styles.btnPrimary}`}
           onClick={onToggleMeadowPreview}
         >
-          {meadowPreview ? "Clear preview" : "Show all animals"}
+          {meadowPreview ? "Clear preview" : "Show all critters"}
         </button>
         {sessionRunning ? (
           <p className={styles.hint}>

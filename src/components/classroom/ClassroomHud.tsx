@@ -212,20 +212,17 @@ export function ClassroomHud({
         >
           <RotateCcw size={ICON} strokeWidth={STROKE} aria-hidden />
         </HudTooltipButton>
-        {idleLike ? (
+        {idleLike || requesting ? (
           <HudTooltipButton
             label={startDisabledReason ?? "Start"}
             placement="top"
             enabled={tip}
             primary
             onClick={onStart}
-            disabled={startDisabled}
+            disabled={startDisabled || requesting}
           >
             <Play size={ICON_PRIMARY} strokeWidth={STROKE} aria-hidden />
           </HudTooltipButton>
-        ) : null}
-        {requesting ? (
-          <span className={styles.hudStatusText}>Requesting mic…</span>
         ) : null}
         {running ? (
           <HudTooltipButton
@@ -248,7 +245,7 @@ export function ClassroomHud({
             <Play size={ICON_PRIMARY} strokeWidth={STROKE} aria-hidden />
           </HudTooltipButton>
         ) : null}
-        {!idleLike ? (
+        {running || paused ? (
           <HudTooltipButton
             label="End session"
             placement="top"

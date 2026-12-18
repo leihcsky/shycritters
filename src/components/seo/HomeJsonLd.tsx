@@ -25,9 +25,9 @@ const faqEntities = [
       "No. It uses a relative 0–100 scale you tune to your room and microphone — the honest approach for an uncalibrated browser mic.",
   },
   {
-    question: "Will a sneeze scare every animal away?",
+    question: "Will a sneeze scare every critter away?",
     answer:
-      "Brief noises are meant to be ignored. The room must stay over the goal for a short stretch before critters react, and when they do, they leave one at a time rather than clearing the whole meadow at once.",
+      "Brief noises are meant to be ignored. The room must stay over the goal for a short stretch before critters react, and when they do, they leave one at a time rather than clearing the whole scene at once.",
   },
   {
     question: "What devices work with this classroom noise meter?",
@@ -45,7 +45,7 @@ export function HomeJsonLd() {
     operatingSystem: "Web Browser",
     url: "https://shycritters.com/",
     description:
-      "Free classroom noise meter for teachers. Project a forest meadow that fills with shy critters while the class stays under a volume goal. Audio stays on the computer; students need no devices.",
+      "Free classroom noise meter for teachers. Project a classroom scene that fills with shy critters while the class stays under a volume goal. Audio stays on the computer; students need no devices.",
     offers: {
       "@type": "Offer",
       price: "0",
@@ -58,7 +58,7 @@ export function HomeJsonLd() {
     featureList: [
       "Browser-based classroom noise meter",
       "Volume goal for silent, independent, and partner work",
-      "Forest meadow discovery when the room stays calm",
+      "Classroom scene discovery when the room stays calm",
       "Optional mystery hatch and habitat growth",
       "Local-only loudness measurement — no audio recording",
       "No student accounts or devices required",
