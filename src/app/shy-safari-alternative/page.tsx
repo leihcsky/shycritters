@@ -13,8 +13,9 @@ import {
 
 const TITLE = "Shy Safari Alternative – Free Classroom Noise Game";
 const DESCRIPTION =
-  "A free Shy Safari alternative with rare critters, mystery eggs, habitat growth, and class progress. Compare scenes, pace, and when to keep Shy Safari.";
+  "A free Shy Safari alternative with original meadow art, rare critters, mystery eggs, a class codex, and habitat growth.";
 const URL = "https://shycritters.com/shy-safari-alternative/";
+const SHARE_IMAGE = "/seo/shycritters-share.webp";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -33,10 +34,10 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/seo/shycritters-scene.webp",
+        url: SHARE_IMAGE,
         width: 1200,
-        height: 675,
-        alt: "ShyCritters classroom scene with forest critters on a calm meadow",
+        height: 630,
+        alt: "ShyCritters brand mark above the Whispering Meadow classroom scene",
       },
     ],
   },
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
-    images: ["/seo/shycritters-scene.webp"],
+    images: [SHARE_IMAGE],
   },
 };
 
@@ -52,17 +53,17 @@ const faqs = [
   {
     question: "Is ShyCritters an official Shy Safari product?",
     answer:
-      "No. ShyCritters is an independent classroom tool and is not affiliated with Shy Safari or teacher.dev.",
+      "No. ShyCritters is an independent classroom tool with its own art, code, and design.",
   },
   {
     question: "Is there a free Shy Safari alternative?",
     answer:
-      "Yes. Both Shy Safari and ShyCritters are free browser tools with no student accounts. ShyCritters has no paid classroom tier in the current product.",
+      "Yes. ShyCritters is a free browser tool with no student accounts and no paid classroom tier in the current product.",
   },
   {
-    question: "Do I need a different classroom noise game, or just more scenes?",
+    question: "What does ShyCritters add beyond a quiet-reward scene?",
     answer:
-      "If your class wants savanna, reef, space, prehistoric, jungle, or Arctic scenes, or Spanish and French, Shy Safari still offers more scene and language choice. If you want rare finds, mystery eggs, habitat growth, and class progress in one forest meadow, ShyCritters is the closer fit.",
+      "ShyCritters uses original forest art, rarity tiers, optional mystery eggs, a class codex, permanent hatch residents, and habitat decor that grows with effective quiet.",
   },
   {
     question: "Does ShyCritters record the classroom?",
@@ -83,7 +84,7 @@ export default function ShySafariAlternativePage() {
       dateModified: GUIDE_DATE_MODIFIED,
       author: GUIDE_AUTHOR_JSONLD,
       publisher: GUIDE_PUBLISHER_JSONLD,
-      image: "https://shycritters.com/seo/shycritters-scene.webp",
+      image: "https://shycritters.com/seo/shycritters-share.webp",
       isPartOf: { "@type": "WebSite", name: "ShyCritters", url: "https://shycritters.com/" },
       about: { "@type": "Thing", name: "Shy Safari alternative" },
     },
@@ -114,9 +115,9 @@ export default function ShySafariAlternativePage() {
   return (
     <ContentPage
       currentPath="/shy-safari-alternative/"
-      eyebrow="For teachers who already know Shy Safari"
+      eyebrow="A free classroom noise game"
       title="Looking for a Shy Safari Alternative?"
-      lead="ShyCritters keeps the quiet-reward idea: project a calm scene, set a volume goal, and let shy forest critters appear while the class stays under the line. The difference is what quiet time builds — rare finds, mystery eggs, a growing habitat, and class progress that stays on this computer."
+      lead="ShyCritters is a free classroom noise meter with original Whispering Meadow art. Quiet work can reveal rare critters, hatch mystery eggs, fill a class codex, and grow a habitat that stays on this computer."
       wide
       jsonLd={jsonLd}
       byline={{
@@ -130,93 +131,19 @@ export default function ShySafariAlternativePage() {
         <Link href="/" className="seo-cta">
           Try ShyCritters now
         </Link>
-        <Link href="/guides/what-is-shy-safari/" className="seo-cta seo-cta-secondary">
-          New to Shy Safari?
+        <Link href="/help/" className="seo-cta seo-cta-secondary">
+          Read Start and Settings help
         </Link>
       </div>
 
-      <p className="seo-disclosure">
-        Shy Safari facts below come from the live official site, checked on{" "}
-        {GUIDE_DATE_MODIFIED_LABEL}. Unconfirmed details are marked unverified.
-      </p>
-
-      <section aria-labelledby="alt-table">
-        <h2 id="alt-table">Shy Safari and ShyCritters, side by side</h2>
-        <div className="seo-table-wrap">
-          <table>
-            <caption className="seo-caption">
-              Compared from the live Shy Safari site and the current ShyCritters
-              product on {GUIDE_DATE_MODIFIED_LABEL}.
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">In class</th>
-                <th scope="col">Shy Safari</th>
-                <th scope="col">ShyCritters</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Price and ads</th>
-                <td>Free; official site says no paywall, ads, or premium version</td>
-                <td>Free; no ads inside the classroom tool</td>
-              </tr>
-              <tr>
-                <th scope="row">Account</th>
-                <td>No sign-up</td>
-                <td>No student or teacher login</td>
-              </tr>
-              <tr>
-                <th scope="row">Scenes and languages</th>
-                <td>Seven scenes; English, Spanish, and French</td>
-                <td>One forest meadow; English</td>
-              </tr>
-              <tr>
-                <th scope="row">Quiet reward</th>
-                <td>Animals appear one at a time; some are rare</td>
-                <td>Discovery with rarity tiers; optional mystery eggs</td>
-              </tr>
-              <tr>
-                <th scope="row">First arrival / later pace</th>
-                <td>10 to 20 quiet seconds, then about every five minutes</td>
-                <td>Default 15 seconds, then about every two minutes on normal</td>
-              </tr>
-              <tr>
-                <th scope="row">Too loud</th>
-                <td>Default: scene clouds and animals run away; optional Pause</td>
-                <td>Default: critters get shy and move toward cover; optional pause or rest</td>
-              </tr>
-              <tr>
-                <th scope="row">What the class keeps</th>
-                <td>Animals spotted per scene, stored in the browser</td>
-                <td>Codex, hatch residents, habitat decor, and local class profiles</td>
-              </tr>
-              <tr>
-                <th scope="row">Volume scale</th>
-                <td>Silent / Independent / Partner, or drag the line; optional calibration</td>
-                <td>Relative 1–99% goal with the same three presets; optional calibration</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       <section aria-labelledby="alt-diff">
-        <h2 id="alt-diff">What changes after the first quiet minute</h2>
+        <h2 id="alt-diff">What ShyCritters is built around</h2>
         <p>
-          Shy Safari currently offers seven scenes — savanna, coral reef, deep
-          space, prehistoric, forest, jungle, and Arctic. Its official site says
-          common animals appear more often and rare ones may not show up in every
-          session. Each scene keeps a collection of animals the class has
-          spotted.
-        </p>
-        <p>
-          ShyCritters currently ships one forest meadow with 18 critters across
-          common, uncommon, rare, and legendary tiers. Discovery sightings stay
-          in a class codex. Optional mystery eggs, and a dedicated Hatch mode,
-          can add permanent residents. About every 10 minutes of effective quiet
-          unlocks the next habitat decor piece on this computer. Teachers can
-          switch class profiles without student names.
+          The live scene is original Whispering Meadow art. Eighteen critters
+          span common, uncommon, rare, and legendary tiers. Discovery sightings
+          stay in a class codex. Optional mystery eggs, and a dedicated Hatch
+          mode, can add permanent residents. About every 10 minutes of
+          effective quiet unlocks the next habitat decor piece for that class.
         </p>
         <SeoFigure
           src="/seo/shycritters-scene.webp"
@@ -242,77 +169,75 @@ export default function ShySafariAlternativePage() {
         />
       </section>
 
-      <section aria-labelledby="alt-same">
-        <h2 id="alt-same">What still feels familiar</h2>
-        <ul>
-          <li>Free browser tools for a projector or interactive whiteboard.</li>
-          <li>No student accounts and no install for core classroom use.</li>
-          <li>Quiet work fills a scene instead of driving a bouncing score.</li>
-          <li>Teachers set a volume goal for silent, independent, or partner work.</li>
-          <li>Brief noises such as a dropped book are meant to be ignored.</li>
-          <li>Microphone audio is measured locally and not recorded.</li>
-        </ul>
+      <section aria-labelledby="alt-table">
+        <h2 id="alt-table">A short comparison</h2>
+        <p className="seo-disclosure">
+          Shy Safari facts below come from the live official site, checked on{" "}
+          {GUIDE_DATE_MODIFIED_LABEL}.
+        </p>
+        <div className="seo-table-wrap">
+          <table>
+            <caption className="seo-caption">
+              Compared from the live Shy Safari site and the current ShyCritters
+              product on {GUIDE_DATE_MODIFIED_LABEL}.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">In class</th>
+                <th scope="col">Shy Safari</th>
+                <th scope="col">ShyCritters</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Price and ads</th>
+                <td>Free; official site says no paywall, ads, or premium version</td>
+                <td>Free; no ads inside the classroom tool</td>
+              </tr>
+              <tr>
+                <th scope="row">Art and collection</th>
+                <td>Seven scenes; animals spotted per scene</td>
+                <td>Original meadow art; rarity tiers, codex, hatch residents</td>
+              </tr>
+              <tr>
+                <th scope="row">What quiet time builds</th>
+                <td>A scene collection stored in the browser</td>
+                <td>Codex, mystery hatch, habitat decor, and local class profiles</td>
+              </tr>
+              <tr>
+                <th scope="row">Languages</th>
+                <td>English, Spanish, and French</td>
+                <td>English</td>
+              </tr>
+              <tr>
+                <th scope="row">Volume scale</th>
+                <td>Silent / Independent / Partner, or drag the line</td>
+                <td>Relative 1–99% goal with the same three presets</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section aria-labelledby="alt-when">
-        <h2 id="alt-when">When a teacher might keep Shy Safari</h2>
+        <h2 id="alt-when">When to choose which tool</h2>
         <p>
-          Stay with Shy Safari if the class wants a savanna, reef, space,
-          dinosaur, jungle, or Arctic scene; if you need Spanish or French on
-          the board; or if the current collection-and-scene loop is already
-          working.
+          Keep Shy Safari if the class wants more scene and language choice, or
+          if the current loop is already working. ShyCritters may fit better
+          when teachers want original meadow art, rare finds, mystery hatch, a
+          lasting codex, and habitat growth for one or more classes on the same
+          computer.
         </p>
-        <h3>When ShyCritters may fit better</h3>
-        <ul>
-          <li>
-            A class that likes rare finds, a codex, and mystery eggs rather than
-            a single “animal appeared” moment.
-          </li>
-          <li>
-            Hatch as a whole-class quiet goal, with a resident that stays after
-            the session.
-          </li>
-          <li>
-            Several classes sharing one computer, with local switching and
-            habitat growth.
-          </li>
-          <li>
-            Independent reading or tests, when you want a faster default later
-            pace that you can still slow down.
-          </li>
-        </ul>
       </section>
 
       <div className="seo-cta-row">
         <Link href="/" className="seo-cta">
           Open the classroom tool
         </Link>
-        <Link href="/help/" className="seo-cta seo-cta-secondary">
-          Read Start and Settings help
+        <Link href="/guides/best-classroom-noise-meters/" className="seo-cta seo-cta-secondary">
+          Compare classroom noise meters
         </Link>
       </div>
-
-      <section aria-labelledby="alt-other">
-        <h2 id="alt-other">Other games like Shy Safari</h2>
-        <p>
-          Search results for similar apps often also show bouncing meters and
-          dashboard widgets. Those solve different jobs. A bouncing meter such
-          as{" "}
-          <a href="https://bouncyballs.org/" rel="noopener noreferrer">
-            Bouncy Balls
-          </a>{" "}
-          shows volume by making objects jump. A board such as{" "}
-          <a href="https://classroomscreen.com/" rel="noopener noreferrer">
-            Classroomscreen
-          </a>{" "}
-          can place a sound-level bar beside a timer. For a wider comparison,
-          use the{" "}
-          <Link href="/guides/best-classroom-noise-meters/">
-            best classroom noise meters
-          </Link>{" "}
-          guide.
-        </p>
-      </section>
 
       <section aria-labelledby="alt-faq">
         <h2 id="alt-faq">Questions teachers ask when looking for an alternative</h2>
@@ -324,27 +249,18 @@ export default function ShySafariAlternativePage() {
         ))}
       </section>
 
+      <p>
+        More teacher pages are listed under{" "}
+        <Link href="/guides/">Guides</Link>.
+      </p>
+
       <section aria-labelledby="alt-sources">
-        <h2 id="alt-sources">Sources</h2>
+        <h2 id="alt-sources">Source</h2>
         <ul className="seo-sources">
           <li>
             <a href="https://www.shysafari.com/" rel="noopener noreferrer">
               Shy Safari official site
             </a>
-          </li>
-          <li>
-            <a href="https://www.shysafari.com/about" rel="noopener noreferrer">
-              About Shy Safari
-            </a>
-          </li>
-          <li>
-            <a href="https://www.teacher.dev/apps/shy-safari/" rel="noopener noreferrer">
-              Shy Safari on teacher.dev
-            </a>
-          </li>
-          <li>
-            ShyCritters product Help, Privacy, and live classroom tool, checked{" "}
-            {GUIDE_DATE_MODIFIED_LABEL}.
           </li>
         </ul>
       </section>

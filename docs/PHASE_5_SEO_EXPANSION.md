@@ -3,7 +3,7 @@
 Date: 2026-12-19  
 Scope: three new crawlable pages plus a `/guides/` hub. Homepage core keyword, H1, and main copy were left unchanged. `/shy-meter/` was not created. Core gameplay was not refactored.
 
-Phase 5.1 content, image, and structured-data updates are recorded in section 10.
+Phase 5.1 content, image, and structured-data updates are recorded in section 10. Phase 5.2 brand-independence and SEO content updates are recorded in section 11.
 
 ## 1. Research method and limits
 
@@ -283,3 +283,63 @@ npm run lint && npm run typecheck && npm run test && npm run build
 | visual | Pass | Static export served from `out/`. Quick Picks, comparison table, lazy screenshots, and the alternative-page second CTA were checked. 390px and 1280px had no document overflow. |
 
 Browser checks used the static export because a production `next build` had overwritten the running `next dev` `.next` cache. If `localhost:3000` later shows missing CSS, restart `npm run dev`.
+
+## 11. Phase 5.2 brand independence and SEO content
+
+Date: 2026-12-19.
+
+Goal: keep ShyCritters as an independent classroom noise-meter brand. Competitor keywords stay as a supplementary acquisition channel. The site should not read as a Shy Safari clone or a competitor help center.
+
+Homepage Title, H1, core SEO copy, and game features were not changed. Existing URLs were kept. No new competitor-keyword pages were added.
+
+### Page changes
+
+`/shy-safari-alternative/`
+
+- Lead and first section now center original meadow art, rare critters, mystery eggs, the class codex, and habitat growth.
+- Comparison table stays short and factual. One official source remains.
+- Try / Help CTAs stay first. Related Guides and What-is links stay in the body.
+
+`/guides/what-is-shy-safari/`
+
+- Slimmed to a short explanation of the other game, with one official source.
+- Competitor screenshots, setup troubleshooting, and unrelated outbound lists were removed.
+- Natural ShyCritters try / Help entry was added. Share image is the original `public/seo/shycritters-share.webp` cover.
+
+`/guides/best-classroom-noise-meters/`
+
+- Remains an objective comparison with no overall first place.
+- Low-value screenshots were removed. Each tool section keeps one official source link.
+- ShyCritters product section and Try / Help entry were strengthened. Share image is the brand cover.
+
+About, Help, and Guides
+
+- About body and SEO description define ShyCritters by its own classroom job, original art, hatch, codex, and habitat. They no longer define the brand through a competitor.
+- One short independent-product note remains on About. The what-is page keeps one “not the official help site” sentence.
+- Help and Guides copy stay on ShyCritters start, modes, codex, habitat, and teaching use.
+
+Footer and discoverability
+
+- Footer, including the homepage footer, no longer lists the two Shy Safari brand URLs.
+- `/guides/` still links to the alternative page and the what-is page. In-body links keep those URLs findable.
+
+Share cover: `public/seo/shycritters-share.webp`, 1200×630, ShyCritters lockup above the Whispering Meadow scene.
+
+### Phase 5.2 checks
+
+Commands:
+
+```bash
+npm run lint && npm run typecheck && npm run test && npm run build
+```
+
+| Check | Result | Notes |
+| --- | --- | --- |
+| lint | Pass | `next lint`, no warnings |
+| typecheck | Pass | `tsc --noEmit` |
+| test | Pass | 27 files, 142 tests |
+| build | Pass | Static export; 11 routes |
+| exported HTML | Pass | Unique titles/H1s and canonicals. Footer has no Shy Safari brand URLs. About/Help/Home have no Shy Safari text. Guides still links both competitor URLs. |
+| homepage | Pass | Title and H1 remain `Free Classroom Noise Meter for Teachers` |
+| share cover | Pass | 1200×630 WebP served; OG image on About, Guides, and the three SEO pages |
+| visual | Pass | Local `localhost:3000`. Homepage footer, About, Help, Guides, alternative, what-is, and best-meters checked. 390px had no document overflow. Comparison tables scroll inside `.seo-table-wrap`. |

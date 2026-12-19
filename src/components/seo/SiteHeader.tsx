@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 const NAV_LINKS = [
@@ -27,7 +28,13 @@ export function SiteHeader({ currentPath, wide = false }: SiteHeaderProps) {
   return (
     <header className={wide ? "site-header site-header-wide" : "site-header"}>
       <Link href="/" className="site-brand">
-        ShyCritters
+        <Image
+          src="/phase-4a4/sprout.svg"
+          alt=""
+          width={36}
+          height={36}
+        />
+        <span>ShyCritters</span>
       </Link>
       <nav className="site-nav" aria-label="Primary">
         {NAV_LINKS.map((link) => {

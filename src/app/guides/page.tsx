@@ -12,7 +12,7 @@ import {
 
 const TITLE = "Classroom Noise Meter Guides | ShyCritters";
 const DESCRIPTION =
-  "Teacher guides for classroom volume tools: what Shy Safari is, how classroom noise meters differ, and when a quiet-reward game may fit your lesson.";
+  "Teacher guides for classroom volume: how ShyCritters works in a lesson, how noise meters differ, and related comparison pages.";
 const URL = "https://shycritters.com/guides/";
 
 export const metadata: Metadata = {
@@ -24,6 +24,20 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: URL,
     type: "website",
+    images: [
+      {
+        url: "/seo/shycritters-share.webp",
+        width: 1200,
+        height: 630,
+        alt: "ShyCritters brand mark above the Whispering Meadow classroom scene",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/seo/shycritters-share.webp"],
   },
 };
 
@@ -55,7 +69,7 @@ export default function GuidesHubPage() {
       currentPath="/guides/"
       eyebrow="Guides"
       title="Classroom noise meter guides"
-      lead="Short, practical pages for teachers comparing quiet-time tools. These guides explain other products first, then note where ShyCritters may be a fit."
+      lead="Practical pages for teachers using a shared volume cue. Start with ShyCritters in class, then compare other classroom meters if you need a different kind of feedback."
       jsonLd={jsonLd}
       byline={{
         author: GUIDE_AUTHOR_NAME,
@@ -67,24 +81,14 @@ export default function GuidesHubPage() {
       <div className="seo-card-list">
         <article className="seo-card">
           <h2>
-            <Link href="/guides/what-is-shy-safari/">What is Shy Safari?</Link>
-          </h2>
-          <p>
-            A plain-language explanation of the classroom noise game: how quiet
-            work brings animals out, how teachers set a volume goal, and what
-            the official site says about privacy and limits.
-          </p>
-        </article>
-        <article className="seo-card">
-          <h2>
             <Link href="/guides/best-classroom-noise-meters/">
               Best classroom noise meters for teachers
             </Link>
           </h2>
           <p>
-            A comparison of game-style scenes, bouncing meters, dashboard bars,
-            star-and-alarm apps, and decibel estimators — with prices and
-            classroom-use notes, written by the ShyCritters team.
+            An objective comparison of quiet-reward scenes, bouncing meters,
+            dashboard bars, toolkit meters, and decibel estimators — with prices,
+            classroom-use notes, and no overall first place.
           </p>
         </article>
         <article className="seo-card">
@@ -94,17 +98,17 @@ export default function GuidesHubPage() {
             </Link>
           </h2>
           <p>
-            For teachers who already know Shy Safari and want a clear comparison
-            with ShyCritters, including when it still makes sense to keep the
-            original.
+            For teachers who already know that game and want to see how
+            ShyCritters differs: original meadow art, rare critters, mystery
+            hatch, a class codex, and habitat growth.
           </p>
         </article>
       </div>
       <p>
         Ready to project a meter? Open the{" "}
         <Link href="/">classroom noise meter</Link> or read{" "}
-        <Link href="/help/">Help</Link> for Start, Settings, and Discovery vs
-        Hatch.
+        <Link href="/help/">Help</Link> for Start, Settings, Discovery vs Hatch,
+        Codex, and Habitat.
       </p>
     </ContentPage>
   );

@@ -34,10 +34,10 @@ export const metadata: Metadata = {
     type: "article",
     images: [
       {
-        url: "/seo/shycritters-scene.webp",
+        url: "/seo/shycritters-share.webp",
         width: 1200,
-        height: 675,
-        alt: "ShyCritters classroom noise meter projected as a calm meadow scene",
+        height: 630,
+        alt: "ShyCritters brand mark above the Whispering Meadow classroom scene",
       },
     ],
   },
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
-    images: ["/seo/shycritters-scene.webp"],
+    images: ["/seo/shycritters-share.webp"],
   },
 };
 
@@ -83,7 +83,7 @@ export default function BestClassroomNoiseMetersPage() {
       dateModified: GUIDE_DATE_MODIFIED,
       author: GUIDE_AUTHOR_JSONLD,
       publisher: GUIDE_PUBLISHER_JSONLD,
-      image: "https://shycritters.com/seo/shycritters-scene.webp",
+      image: "https://shycritters.com/seo/shycritters-share.webp",
       mainEntityOfPage: URL,
     },
     {
@@ -134,6 +134,15 @@ export default function BestClassroomNoiseMetersPage() {
         Hands-on notes cover live tools we could open. Login walls are marked.
       </p>
 
+      <div className="seo-cta-row">
+        <Link href="/" className="seo-cta">
+          Try ShyCritters
+        </Link>
+        <Link href="/help/" className="seo-cta seo-cta-secondary">
+          Read classroom help
+        </Link>
+      </div>
+
       <section aria-labelledby="best-picks">
         <h2 id="best-picks">Quick picks by classroom job</h2>
         <p>
@@ -175,13 +184,10 @@ export default function BestClassroomNoiseMetersPage() {
           <article className="seo-pick">
             <h3>Science demo or a rough room check</h3>
             <p>
-              Use a calibrated meter for real measurements.{" "}
-              <a href="https://realtimesoundmeter.org/" rel="noopener noreferrer">
-                RealTimeSoundMeter.org
-              </a>{" "}
-              is a browser dB estimator with history, frequency view, and a
-              local Save Report. The site itself calls the number a
-              reference-only estimate.
+              Use a calibrated meter for real measurements.
+              RealTimeSoundMeter.org is a browser dB estimator with history,
+              frequency view, and a local Save Report. The site itself calls
+              the number a reference-only estimate.
             </p>
           </article>
         </div>
@@ -313,11 +319,13 @@ export default function BestClassroomNoiseMetersPage() {
         <h3>ShyCritters — quiet-reward meadow with class progress</h3>
         <p className="seo-evidence">Hands-on · our product</p>
         <p>
-          ShyCritters is a free browser meter that fills a forest meadow while
-          the class stays under a volume goal. Teachers can use Discovery,
-          optional mystery eggs, Hatch mode, a local codex, class profiles, and
-          habitat growth. Audio stays on the computer; the classroom tool does
-          not record speech. Site analytics may run through Google Tag Manager.
+          ShyCritters is a free browser meter with original Whispering Meadow
+          art. While the class stays under a volume goal, forest critters can
+          appear across common, uncommon, rare, and legendary tiers. Teachers
+          can use Discovery, optional mystery eggs, Hatch mode, a local codex,
+          class profiles, and habitat growth. Audio stays on the computer; the
+          classroom tool does not record speech. Site analytics may run through
+          Google Tag Manager.
         </p>
         <SeoFigure
           src="/seo/shycritters-scene.webp"
@@ -329,13 +337,18 @@ export default function BestClassroomNoiseMetersPage() {
         <ul>
           <li>
             <strong>Useful when</strong> you want quiet to grow a scene, with
-            collection or hatch over several lessons.
+            rare finds, hatch, or habitat progress over several lessons.
           </li>
           <li>
             <strong>Limits:</strong> English only today; one meadow scene;
             relative scale, not dB.
           </li>
         </ul>
+        <p>
+          <Link href="/">Open the classroom tool</Link>
+          {" · "}
+          <Link href="/help/">Help</Link>
+        </p>
 
         <h3>Shy Safari — seven-scene quiet-reward original</h3>
         <p className="seo-evidence">Hands-on live scene · official timing</p>
@@ -366,8 +379,6 @@ export default function BestClassroomNoiseMetersPage() {
           <a href="https://www.shysafari.com/" rel="noopener noreferrer">
             Shy Safari official site
           </a>
-          {" · "}
-          <Link href="/guides/what-is-shy-safari/">What is Shy Safari?</Link>
         </p>
 
         <h3>Bouncy Balls — fast, playful, volume-reactive</h3>
@@ -434,13 +445,6 @@ export default function BestClassroomNoiseMetersPage() {
           hands-on verified. Third-party lists that describe green-to-red bar
           columns were not used as source of truth.
         </p>
-        <SeoFigure
-          src="/seo/tools/classdojo-login.webp"
-          width={1200}
-          height={750}
-          alt="ClassDojo teacher login screen that appears before Toolkit"
-          caption="Hands-on check, 19 December 2026: ClassDojo teacher login. The live Noise Meter sits behind this account wall."
-        />
         <ul>
           <li>
             <strong>Useful when</strong> the class already uses ClassDojo and
@@ -471,13 +475,6 @@ export default function BestClassroomNoiseMetersPage() {
           items. We opened an anonymous board. The first-run screen said
           unsaved boards need Pro to keep work.
         </p>
-        <SeoFigure
-          src="/seo/tools/classroomscreen-board.webp"
-          width={1200}
-          height={750}
-          alt="Anonymous Classroomscreen board with the widget toolbar including Sound level"
-          caption="Hands-on check, 19 December 2026: an anonymous Classroomscreen board. Sound level is launched from the bottom toolbar."
-        />
         <ul>
           <li>
             <strong>Useful when</strong> the noise cue should sit beside the
@@ -505,13 +502,6 @@ export default function BestClassroomNoiseMetersPage() {
           annually with a 30-day trial. The Pro web app required login in our
           earlier check, so we did not complete a full hands-on session.
         </p>
-        <SeoFigure
-          src="/seo/tools/toonoisy-marketing.webp"
-          width={1200}
-          height={750}
-          alt="Too Noisy Pro official marketing page with mobile and web app buttons"
-          caption="Official Too Noisy Pro marketing page, opened 19 December 2026. This is not a live classroom session."
-        />
         <ul>
           <li>
             <strong>Useful when</strong> you want a dedicated noise dial,
@@ -574,13 +564,6 @@ export default function BestClassroomNoiseMetersPage() {
           device microphones vary, and the tool is not a certified Class 1/2
           meter.
         </p>
-        <SeoFigure
-          src="/seo/tools/realtimesoundmeter-org.webp"
-          width={1200}
-          height={750}
-          alt="RealTimeSoundMeter.org idle dashboard with Start Measuring"
-          caption="Hands-on check, 19 December 2026: RealTimeSoundMeter.org before a measurement. No classroom goal line is shown."
-        />
         <ul>
           <li>
             <strong>Useful when</strong> a science class wants a rough number,
@@ -697,70 +680,14 @@ export default function BestClassroomNoiseMetersPage() {
 
       <section aria-labelledby="best-sources">
         <h2 id="best-sources">Sources and related pages</h2>
-        <ul className="seo-sources">
-          <li>
-            <a href="https://www.shysafari.com/" rel="noopener noreferrer">
-              Shy Safari
-            </a>
-          </li>
-          <li>
-            <a href="https://bouncyballs.org/" rel="noopener noreferrer">
-              Bouncy Balls
-            </a>
-            {" · "}
-            <a href="https://bouncyballs.org/privacy/" rel="noopener noreferrer">
-              privacy policy
-            </a>
-          </li>
-          <li>
-            <a href="https://www.classdojo.com/toolkit/noisemeter/" rel="noopener noreferrer">
-              ClassDojo Noise Meter
-            </a>
-            {" · "}
-            <a
-              href="https://help.classdojo.com/hc/en-us/articles/115003765143-Using-Noise-Meter-and-Syncing-it-to-Your-Computer"
-              rel="noopener noreferrer"
-            >
-              Help Center
-            </a>
-          </li>
-          <li>
-            <a href="https://classroomscreen.com/pricing" rel="noopener noreferrer">
-              Classroomscreen pricing
-            </a>
-            {" · "}
-            <a
-              href="https://classroomscreen.com/widgets/sound-level"
-              rel="noopener noreferrer"
-            >
-              Sound level widget
-            </a>
-          </li>
-          <li>
-            <a href="https://toonoisyapp.com/" rel="noopener noreferrer">
-              Too Noisy
-            </a>
-          </li>
-          <li>
-            <a href="https://classnoisemonitor.com/" rel="noopener noreferrer">
-              Classroom Noise Monitor
-            </a>
-          </li>
-          <li>
-            <a href="https://realtimesoundmeter.org/" rel="noopener noreferrer">
-              RealTimeSoundMeter.org
-            </a>
-          </li>
-        </ul>
         <p>
-          Related:{" "}
-          <Link href="/guides/what-is-shy-safari/">What is Shy Safari?</Link>
-          {" · "}
-          <Link href="/shy-safari-alternative/">Shy Safari alternative</Link>
+          Price and feature claims come from the official product pages linked
+          in each tool section above. Related:{" "}
+          <Link href="/">classroom noise meter</Link>
           {" · "}
           <Link href="/privacy/">ShyCritters privacy</Link>
           {" · "}
-          <Link href="/">classroom noise meter</Link>
+          <Link href="/guides/">Guides</Link>
         </p>
       </section>
     </ContentPage>

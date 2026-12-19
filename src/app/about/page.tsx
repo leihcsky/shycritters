@@ -5,16 +5,31 @@ import { ContentPage } from "@/components/seo/ContentPage";
 export const metadata: Metadata = {
   title: "About ShyCritters | Classroom Noise Meter",
   description:
-    "ShyCritters is a free classroom noise meter for teachers: project a calm classroom scene, keep audio local, and need no student devices. Independent of Shy Safari.",
+    "ShyCritters is a free classroom noise meter for teachers: original meadow art, rare critters, mystery hatch, a class codex, and local audio with no student devices.",
   alternates: {
     canonical: "/about/",
   },
   openGraph: {
     title: "About ShyCritters | Classroom Noise Meter",
     description:
-      "Free interactive classroom noise meter for teachers. Local audio, no student accounts, forest meadow first.",
+      "Free interactive classroom noise meter for teachers. Original forest art, rare finds, hatch, habitat growth, and local audio.",
     url: "https://shycritters.com/about/",
     type: "website",
+    images: [
+      {
+        url: "/seo/shycritters-share.webp",
+        width: 1200,
+        height: 630,
+        alt: "ShyCritters brand mark above the Whispering Meadow classroom scene",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About ShyCritters | Classroom Noise Meter",
+    description:
+      "Free interactive classroom noise meter for teachers. Original forest art, rare finds, hatch, habitat growth, and local audio.",
+    images: ["/seo/shycritters-share.webp"],
   },
 };
 
@@ -36,6 +51,12 @@ export default function AboutPage() {
           when the class settles.
         </p>
         <p>
+          The meadow, creatures, and interface art are original to ShyCritters.
+          Quiet time can also grow a class story: uncommon and rare finds,
+          optional mystery eggs, a local codex, permanent hatch residents, and
+          habitat decor that unlocks after effective quiet.
+        </p>
+        <p>
           Students need no phones, accounts, or clicks. Only the teacher display
           runs the meter. Audio stays on that computer for a relative loudness
           estimate; it is not a calibrated decibel meter and does not record
@@ -53,18 +74,22 @@ export default function AboutPage() {
         </p>
       </section>
 
+      <section aria-labelledby="about-teaching">
+        <h2 id="about-teaching">Why the scene is the feedback</h2>
+        <p>
+          A bouncing or flashing meter can make loudness the event. ShyCritters
+          keeps the board calm and lets the class earn what appears. Teachers
+          can preview every critter before projecting, switch class profiles on
+          one computer, and leave progress in the browser between lessons.
+        </p>
+      </section>
+
       <section aria-labelledby="about-independence">
         <h2 id="about-independence">Independent product</h2>
         <p>
-          ShyCritters is an original project. It is inspired by the general idea
-          of quiet-time discovery games for classrooms, but it is{" "}
-          <strong>not affiliated with, endorsed by, or an official product of
-          Shy Safari</strong>{" "}
-          or any other third-party brand. Names, art, code, and design are our
-          own. If you already use Shy Safari and want a comparison, see{" "}
-          <Link href="/shy-safari-alternative/">Shy Safari alternative</Link>{" "}
-          or the guide{" "}
-          <Link href="/guides/what-is-shy-safari/">What is Shy Safari?</Link>.
+          ShyCritters is an original classroom tool. It is not affiliated with,
+          endorsed by, or an official product of any other brand. Names, art,
+          code, and design are our own.
         </p>
       </section>
 
@@ -74,8 +99,8 @@ export default function AboutPage() {
           <li>Free to use — no login required for the classroom tool.</li>
           <li>No ads inside the classroom experience in the current product.</li>
           <li>
-            Forest meadow scene with discovery, optional mystery eggs, hatch
-            mode, class profiles, codex, and habitat growth stored in the
+            Whispering Meadow with discovery, optional mystery eggs, hatch
+            mode, class profiles, a codex, and habitat growth stored in the
             browser.
           </li>
           <li>

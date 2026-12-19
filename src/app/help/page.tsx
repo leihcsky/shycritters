@@ -5,7 +5,7 @@ import { ContentPage } from "@/components/seo/ContentPage";
 export const metadata: Metadata = {
   title: "Help | ShyCritters Classroom Noise Meter",
   description:
-    "How to start ShyCritters, set a volume goal, use Discovery or Hatch, save progress, and go fullscreen for projection.",
+    "How to start ShyCritters, set a volume goal, use Discovery or Hatch, review the codex and habitat, and go fullscreen for projection.",
   alternates: {
     canonical: "/help/",
   },
@@ -24,7 +24,7 @@ export default function HelpPage() {
       currentPath="/help/"
       eyebrow="Help"
       title="Teacher help"
-      lead="Quick answers for projecting ShyCritters, tuning the volume goal, and keeping class progress on this computer."
+      lead="Quick answers for projecting ShyCritters, tuning the volume goal, and keeping discoveries, hatch residents, and habitat growth on this computer."
     >
       <section aria-labelledby="help-start">
         <h2 id="help-start">Start a quiet-time session</h2>
@@ -81,8 +81,14 @@ export default function HelpPage() {
             or a custom pace.
           </li>
           <li>
-            <strong>Show all critters</strong> — preview a full scene before you
-            project; it does not save permanent progress.
+            <strong>Show all critters</strong> — preview the meadow cast before
+            you project, including rarer finds; it does not save permanent
+            progress.
+          </li>
+          <li>
+            <strong>Codex and Habitat</strong> — open these from the classroom
+            controls to review discoveries, hatch residents, and unlocked decor
+            for the active class.
           </li>
           <li>
             Optional mic calibration and sound-effect mute (mute does not turn
@@ -132,8 +138,8 @@ export default function HelpPage() {
             dB?”
           </li>
           <li>
-            <Link href="/guides/">Guides</Link> — Shy Safari explained, and how
-            classroom noise meters differ.
+            <Link href="/guides/">Guides</Link> — how classroom noise meters
+            differ, plus related comparison pages.
           </li>
         </ul>
       </section>
