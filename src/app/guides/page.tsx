@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentPage } from "@/components/seo/ContentPage";
+import {
+  GUIDE_AUTHOR_JSONLD,
+  GUIDE_AUTHOR_NAME,
+  GUIDE_DATE_MODIFIED,
+  GUIDE_DATE_MODIFIED_LABEL,
+  GUIDE_DATE_PUBLISHED,
+  GUIDE_PUBLISHER_JSONLD,
+} from "@/lib/seo/guide-meta";
 
 const TITLE = "Classroom Noise Meter Guides | ShyCritters";
 const DESCRIPTION =
@@ -27,6 +35,10 @@ export default function GuidesHubPage() {
       name: TITLE,
       url: URL,
       description: DESCRIPTION,
+      datePublished: GUIDE_DATE_PUBLISHED,
+      dateModified: GUIDE_DATE_MODIFIED,
+      author: GUIDE_AUTHOR_JSONLD,
+      publisher: GUIDE_PUBLISHER_JSONLD,
     },
     {
       "@context": "https://schema.org",
@@ -45,6 +57,12 @@ export default function GuidesHubPage() {
       title="Classroom noise meter guides"
       lead="Short, practical pages for teachers comparing quiet-time tools. These guides explain other products first, then note where ShyCritters may be a fit."
       jsonLd={jsonLd}
+      byline={{
+        author: GUIDE_AUTHOR_NAME,
+        authorHref: "/about/",
+        updated: GUIDE_DATE_MODIFIED_LABEL,
+        updatedIso: GUIDE_DATE_MODIFIED,
+      }}
     >
       <div className="seo-card-list">
         <article className="seo-card">

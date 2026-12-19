@@ -3,6 +3,8 @@
 Date: 2026-12-19  
 Scope: three new crawlable pages plus a `/guides/` hub. Homepage core keyword, H1, and main copy were left unchanged. `/shy-meter/` was not created. Core gameplay was not refactored.
 
+Phase 5.1 content, image, and structured-data updates are recorded in section 10.
+
 ## 1. Research method and limits
 
 Research date: **19 December 2026**.
@@ -208,3 +210,76 @@ Browser checks used the local Next dev server and the Cursor browser. A Next.js 
 - No `/shy-meter/` page
 - No core gameplay refactor
 - No homepage core-keyword or main-copy rewrite
+
+## 10. Phase 5.1 content optimization
+
+Date: 2026-12-19.
+
+Goal: make the three landing pages more useful for the actual search jobs, without changing homepage Title, H1, core copy, game features, or existing URLs.
+
+### Research refresh
+
+- Rechecked English SERP pages for `shy safari alternative`, `what is shy safari`, and `best classroom noise meters`.
+- Re-read official Shy Safari, ClassDojo Noise Meter, ClassDojo Help Center, Classroomscreen pricing and Sound level help, Classroom Noise Monitor, Too Noisy marketing, Bouncy Balls, and RealTimeSoundMeter.
+- Corrected the mistaken `realtimesoundmeter.com` citation. Both guides now use `https://realtimesoundmeter.org/`. The .org site is a free browser dB estimator with Start Measuring, Align reading, Frequency, History (30s), and local Save Report. It describes readings as reference-only estimates, not certified measurements.
+- ClassDojo: official pages describe a free Toolkit meter with customizable microphone sensitivity, animations, and phone remote control / DojoCast. `teach.classdojo.com` redirected to teacher login, so the live meter UI was not operated.
+- Bouncy Balls hands-on: after Start bouncing, the live menu showed Microphone, Sensitivity, Total, Theme, and Noise Alert. The live page script scales Sensitivity 0–2 and Total 25–250. Older third-party 0–200 sensitivity claims were not used. Privacy page lists microphone permission without recording, plus personal-data and hosting notes.
+
+### Page changes
+
+`/shy-safari-alternative/`
+
+- Hero lead now names rare critters, mystery hatch, habitat growth, and class progress.
+- Comparison table moved above the longer feature write-up.
+- Independence language reduced to one disclosure plus the FAQ.
+- Second try CTA added after comparison and feature sections.
+
+`/guides/what-is-shy-safari/`
+
+- Kept informational intent and official-first framing.
+- Added first-use advice, microphone checks, reasons animals may not appear, and activity-specific setups.
+- Similar-tools section stays a short pointer list, not a ShyCritters sales page.
+
+`/guides/best-classroom-noise-meters/`
+
+- Added scenario Quick Picks near the top.
+- Added ClassDojo Noise Meter with official vs hands-on labels.
+- Expanded Bouncy Balls sensitivity and live-menu notes.
+- Added real screenshots and a shared comparison table: feedback, price, account, threshold/sensitivity, evidence.
+- Evidence labels distinguish hands-on checks, official pages, and unverified login-walled sessions.
+
+### Technical updates
+
+- Visible byline: ShyCritters team, updated 19 December 2026, on the three landing pages and `/guides/`.
+- JSON-LD author, publisher, datePublished, and dateModified on the three landing pages and the guides hub.
+- Sitemap `lastmod` added for listed URLs.
+- Screenshots converted to WebP and resized to 1200px wide. Below-the-fold images use `loading="lazy"`.
+- Product shots remain in `public/seo/*.webp`. Competitor shots are in `public/seo/tools/`.
+
+Hands-on limits kept in the copy:
+
+- ClassDojo live Noise Meter was not opened past login.
+- Too Noisy Pro web app was not fully operated.
+- Classroomscreen anonymous board was opened; Sound level widget controls are described from the official help page because the widget panel was not captured in this pass.
+- RealTimeSoundMeter.org screenshot is the idle dashboard. A live fake-microphone reading was not published, because a headless test reading is not a classroom measurement.
+
+### Phase 5.1 checks
+
+Commands:
+
+```bash
+npm run lint && npm run typecheck && npm run test && npm run build
+```
+
+| Check | Result | Notes |
+| --- | --- | --- |
+| lint | Pass | `next lint`, no warnings |
+| typecheck | Pass | `tsc --noEmit` |
+| test | Pass | 27 files, 142 tests |
+| build | Pass | Static export; 11 routes |
+| exported HTML | Pass | Bylines present; JSON-LD author/dates parse; both guides cite `realtimesoundmeter.org`; `realtimesoundmeter.com` absent |
+| homepage | Pass | Title and H1 unchanged |
+| sitemap | Pass | `lastmod` 2026-12-19 |
+| visual | Pass | Static export served from `out/`. Quick Picks, comparison table, lazy screenshots, and the alternative-page second CTA were checked. 390px and 1280px had no document overflow. |
+
+Browser checks used the static export because a production `next build` had overwritten the running `next dev` `.next` cache. If `localhost:3000` later shows missing CSS, restart `npm run dev`.

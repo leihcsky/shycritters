@@ -6,9 +6,17 @@
   min-height: var(--sc-shell-height, 100dvh);
   height: var(--sc-shell-height, 100dvh);
   overflow: hidden;
+  /* HUD stays light-on-dark glass over the meadow, independent of page theme. */
+  --sc-panel: rgba(18, 36, 28, 0.72);
+  --sc-panel-border: rgba(255, 255, 255, 0.14);
+  --sc-text: #f4f7f2;
+  --sc-text-muted: rgba(244, 247, 242, 0.72);
+  --sc-accent: #e6c36a;
+  --sc-danger: #e08a7a;
   background:
-    radial-gradient(ellipse at 30% 20%, rgba(183, 214, 239, 0.35), transparent 55%),
-    linear-gradient(180deg, #1a3326 0%, #0f1c16 100%);
+    radial-gradient(ellipse at 28% 12%, rgba(183, 214, 239, 0.72), transparent 52%),
+    radial-gradient(ellipse at 80% 90%, rgba(168, 201, 154, 0.55), transparent 48%),
+    linear-gradient(180deg, #cfe4f4 0%, #d7e8c4 52%, #c5d8ae 100%);
   color: var(--sc-text);
 }
 

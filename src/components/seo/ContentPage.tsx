@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { SeoJsonLd } from "./SeoJsonLd";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
+
+interface ContentPageByline {
+  author: string;
+  authorHref?: string;
+  updated: string;
+  updatedIso: string;
+}
 
 interface ContentPageProps {
   currentPath: string;
@@ -10,6 +18,7 @@ interface ContentPageProps {
   lead?: string;
   wide?: boolean;
   jsonLd?: unknown[];
+  byline?: ContentPageByline;
   children: ReactNode;
 }
 
@@ -21,6 +30,7 @@ export function ContentPage({
   lead,
   wide = false,
   jsonLd,
+  byline,
   children,
 }: ContentPageProps) {
   return (
@@ -38,6 +48,19 @@ export function ContentPage({
           {eyebrow ? <p className="seo-eyebrow">{eyebrow}</p> : null}
           <h1>{title}</h1>
           {lead ? <p className="seo-lead">{lead}</p> : null}
+          {byline ? (
+            <p className="seo-byline">
+              By{" "}
+              {byline.authorHref ? (
+                <Link href={byline.authorHref}>{byline.author}</Link>
+              ) : (
+                byline.author
+              )}
+              {" · "}
+              Updated{" "}
+              <time dateTime={byline.updatedIso}>{byline.updated}</time>
+            </p>
+          ) : null}
         </header>
         {children}
         <SiteFooter />

@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentPage } from "@/components/seo/ContentPage";
+import { SeoFigure } from "@/components/seo/SeoFigure";
+import {
+  GUIDE_AUTHOR_JSONLD,
+  GUIDE_AUTHOR_NAME,
+  GUIDE_DATE_MODIFIED,
+  GUIDE_DATE_MODIFIED_LABEL,
+  GUIDE_DATE_PUBLISHED,
+  GUIDE_PUBLISHER_JSONLD,
+} from "@/lib/seo/guide-meta";
 
 const TITLE = "What Is Shy Safari? How the Classroom Noise Game Works";
 const DESCRIPTION =
-  "What is Shy Safari? A free classroom noise game: quiet work brings shy animals onto the projector. How it works, how to start, limits, and similar tools.";
+  "What is Shy Safari? How the free classroom noise game works, first-use tips, microphone checks, why animals may not appear, and activity setups.";
 const URL = "https://shycritters.com/guides/what-is-shy-safari/";
 
 export const metadata: Metadata = {
@@ -22,11 +31,20 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: URL,
     type: "article",
+    images: [
+      {
+        url: "/seo/tools/shy-safari-live.webp",
+        width: 1200,
+        height: 750,
+        alt: "Shy Safari savanna scene during a quiet classroom session",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
+    images: ["/seo/tools/shy-safari-live.webp"],
   },
 };
 
@@ -37,9 +55,9 @@ const faqs = [
       "Shy Safari is a free browser classroom noise monitor. Teachers project a calm scene; while the class stays under a volume goal, shy animals appear one at a time. If the room stays too loud, the official site says animals run away by default, or the scene can pause.",
   },
   {
-    question: "How does the Shy Safari noise meter work?",
+    question: "Why are no animals appearing?",
     answer:
-      "The computer microphone estimates how loud the room is. Teachers set Silent, Independent, or Partner work, or drag the goal line. Short noises are ignored. The official site describes about six seconds just over the goal, or about one second if much louder, before the too-loud reaction.",
+      "The official site says the first animal needs 10 to 20 quiet seconds, then about one every five minutes of quiet work. Animals also stay away if the microphone is blocked, the volume goal is stricter than the activity, or the room has already triggered the too-loud reaction.",
   },
   {
     question: "Is Shy Safari free?",
@@ -60,9 +78,11 @@ export default function WhatIsShySafariPage() {
       "@type": "Article",
       headline: TITLE,
       description: DESCRIPTION,
-      dateModified: "2026-12-19",
-      author: { "@type": "Organization", name: "ShyCritters" },
-      publisher: { "@type": "Organization", name: "ShyCritters", url: "https://shycritters.com/" },
+      datePublished: GUIDE_DATE_PUBLISHED,
+      dateModified: GUIDE_DATE_MODIFIED,
+      author: GUIDE_AUTHOR_JSONLD,
+      publisher: GUIDE_PUBLISHER_JSONLD,
+      image: "https://shycritters.com/seo/tools/shy-safari-live.webp",
       mainEntityOfPage: URL,
     },
     {
@@ -90,11 +110,17 @@ export default function WhatIsShySafariPage() {
       currentPath="/guides/what-is-shy-safari/"
       eyebrow="Guide"
       title="What Is Shy Safari?"
-      lead="Shy Safari is a free classroom noise game. Teachers put a calm scene on the projector; if the room stays calm, shy animals come out. This guide explains the official tool first. ShyCritters is mentioned later as one similar option, not as a replacement for reading how Shy Safari itself works."
+      lead="Shy Safari is a free classroom noise game. Teachers put a calm scene on the projector; if the room stays calm, shy animals come out. This guide explains the official tool, then covers first-use setup, microphone problems, and why a class might see an empty scene."
       jsonLd={jsonLd}
+      byline={{
+        author: GUIDE_AUTHOR_NAME,
+        authorHref: "/about/",
+        updated: GUIDE_DATE_MODIFIED_LABEL,
+        updatedIso: GUIDE_DATE_MODIFIED,
+      }}
     >
       <p className="seo-note">
-        Facts below are taken from{" "}
+        Product facts below are taken from{" "}
         <a href="https://www.shysafari.com/" rel="noopener noreferrer">
           shysafari.com
         </a>{" "}
@@ -102,205 +128,283 @@ export default function WhatIsShySafariPage() {
         <a href="https://www.shysafari.com/about" rel="noopener noreferrer">
           the Shy Safari About page
         </a>
-        , read on 19 December 2026. ShyCritters is not affiliated with Shy
-        Safari or teacher.dev. Older GitHub notes for the project still describe
-        a pause-and-stay loud reaction; the live site is the source used here.
+        , read on {GUIDE_DATE_MODIFIED_LABEL}. Classroom setup notes are
+        practical checks for projector use, not extra claims from the official
+        FAQ. Older GitHub notes still describe a pause-and-stay loud reaction;
+        the live site is the source used here.
       </p>
 
       <section aria-labelledby="shy-what">
-        <h2 id="shy-what">Shy Safari in one paragraph</h2>
+        <h2 id="shy-what">The short answer</h2>
         <p>
-          Shy Safari is a classroom noise level monitor that runs in a web
-          browser. A teacher projects a savanna, coral reef, deep space,
-          prehistoric floodplain, woodland clearing, rainforest jungle, or
-          Arctic sea ice. The computer microphone listens to room volume. While
-          the class stays under the volume goal, shy animals — or, in deep
+          Shy Safari is a browser classroom noise monitor. A teacher projects
+          one of seven scenes. The computer microphone estimates room volume.
+          While the class stays under the volume goal, shy animals — or, in deep
           space, telescope sightings — come out one at a time. The official
-          description contrasts this with a bouncing noise meter: there is no
-          score, needle, or red warning light as the main cue. The reward for
+          description contrasts this with a bouncing noise meter: the reward for
           quiet work is the scene filling with life.
         </p>
+        <p>
+          It is free, needs no account, and is meant for a shared screen.
+          Students do not need devices. Languages listed on the official site:
+          English, Spanish, and French.
+        </p>
+        <SeoFigure
+          src="/seo/tools/shy-safari-start.webp"
+          width={1200}
+          height={750}
+          alt="Shy Safari start screen with Savanna selected and a Start button"
+          caption="Hands-on check, 19 December 2026: the public Shy Safari start screen before the microphone session begins."
+          priority
+        />
       </section>
 
       <section aria-labelledby="shy-why">
-        <h2 id="shy-why">Why teachers use a Shy Safari classroom game</h2>
+        <h2 id="shy-why">Why teachers look it up</h2>
         <p>
-          The official site lists independent work, reading time, tests,
-          centers, and group work. The whole class shares one screen. Students
-          need nothing. Teachers use it when a shared visual cue is easier than
-          repeating “shh,” and when they want quiet to feel like something the
-          class is building rather than a punishment for noise.
-        </p>
-        <p>
-          That design is the reason many teachers first hear about Shy Safari
-          from a colleague, TikTok, or Instagram clip: the animals are the
-          feedback. A bouncing meter can make loudness look exciting. A shy
-          animal scene tries to make calm look interesting.
+          Many teachers first see a clip of animals appearing, then search for
+          how the game actually behaves in a lesson. The official site lists
+          independent work, reading time, tests, centers, and group work. The
+          useful question is usually not “what is the savanna?” but “will this
+          work on our board, and what should I do if nothing appears?”
         </p>
       </section>
 
       <section aria-labelledby="shy-how">
-        <h2 id="shy-how">How Shy Safari works</h2>
-        <h3>Animals and scenes</h3>
+        <h2 id="shy-how">How a session behaves</h2>
         <p>
-          The official site currently lists seven scenes. Each scene has its
-          own roster — for example 17 savanna animals and 18 coral-reef
-          animals — with a few rarer creatures. Common animals appear more
-          often; rare ones may not show up in every session. Each scene keeps
-          the animals that class has spotted, and the collection remembers
-          them.
+          The official how-to says the first animal appears after 10 to 20
+          quiet seconds. After that, about one animal arrives every five minutes
+          of quiet work, unless the teacher chooses Relaxed, Normal, Lively, or
+          a custom number of minutes. Common animals appear more often; rare
+          ones may not show up in every session. Each scene keeps its own
+          collection.
         </p>
-        <h3>Arrival timing</h3>
-        <p>
-          According to the official how-to, the first animal appears after 10
-          to 20 quiet seconds. After that, about one animal arrives every five
-          minutes of quiet work. Teachers can choose Relaxed, Normal, or
-          Lively, or type a custom number of minutes.
-        </p>
-        <h3>How it decides the room is too loud</h3>
         <p>
           Short noises such as a knock or a dropped book are not treated as a
           loud spell. The official site says the room has to stay over the goal
-          for a bit first: about six seconds if it is just over, or about one
-          second if it is much louder. Once the class quiets down, the scene
-          clears within three seconds. Calibration is optional: five seconds of
-          silence and five seconds of normal talking.
+          for about six seconds if it is just over, or about one second if it is
+          much louder. Once the class quiets down, the scene clears within three
+          seconds.
         </p>
-        <h3>What happens when it gets too loud</h3>
         <p>
-          The scene clouds over — dust on the savanna, murky water on the reef,
-          and similar weather in the other scenes — and no new animals come
-          out. Then the teacher’s setting decides the rest:
+          When the room stays too loud, the scene clouds over and no new
+          animals come out. By default, animals then run away. Teachers can
+          choose Pause instead, which holds the scene still and waits for calm.
         </p>
-        <ul>
-          <li>
-            <strong>Animals run away (default).</strong> While the room stays
-            too loud, animals leave the scene over time.
-          </li>
-          <li>
-            <strong>Pause the scene.</strong> Animals hold still, nothing is
-            taken away, and progress toward the next animal waits until the
-            room is calm again.
-          </li>
-        </ul>
+        <SeoFigure
+          src="/seo/tools/shy-safari-live.webp"
+          width={1200}
+          height={750}
+          alt="Shy Safari savanna after Start, with a bird flying over an otherwise empty scene"
+          caption="Hands-on check, 19 December 2026: a live savanna session after Start. The first animal can take 10 to 20 quiet seconds, so an empty opening scene is expected."
+        />
       </section>
 
-      <section aria-labelledby="shy-start">
-        <h2 id="shy-start">How to start and set the classroom volume</h2>
+      <section aria-labelledby="shy-first">
+        <h2 id="shy-first">First-use advice for teachers</h2>
         <ol>
           <li>
             Open{" "}
             <a href="https://www.shysafari.com/" rel="noopener noreferrer">
               shysafari.com
             </a>{" "}
-            on the computer connected to the projector.
+            on the computer that feeds the projector, not on a student laptop
+            at the back of the room.
           </li>
           <li>
             Pick a scene, press Start, and allow the microphone when the
-            browser asks.
+            browser asks. Tell the class the microphone measures loudness only.
           </li>
           <li>
-            Set the volume goal: Silent, Independent (quiet whispers), or
-            Partner work (conversation voices), or drag the line.
+            Spend two minutes teaching the cue: whisper, partner voice, and
+            “too loud for this task.” Then set Silent, Independent, or Partner
+            to match the activity.
           </li>
           <li>
-            Let the class work. Change pace, microphone, or the too-loud
-            reaction in Settings if the default does not match the room.
+            Leave the scene up long enough for the first animal. If the class
+            stares at an empty savanna for the first 15 seconds, that wait is
+            part of the official timing, not a failed start.
+          </li>
+          <li>
+            If the default run-away reaction feels too sharp for a first
+            lesson, switch to Pause in Settings before you rely on the tool
+            during a test.
           </li>
         </ol>
         <p>
-          The official FAQ says it needs a computer with a microphone and a
-          current browser such as Chrome, Edge, Firefox, or Safari. It is
-          designed for a projector or large screen, and the site says it can
-          also run on a tablet or phone.
+          Calibration is optional. The official site describes five seconds of
+          silence and five seconds of normal talking. Use it when the meter
+          feels mismatched to the room, not as a required first step.
         </p>
       </section>
 
+      <section aria-labelledby="shy-mic">
+        <h2 id="shy-mic">Microphone problems</h2>
+        <p>
+          The official FAQ says Shy Safari needs a computer with a microphone
+          and a current browser such as Chrome, Edge, Firefox, or Safari.
+          Laptops, Chromebooks, and interactive whiteboards can work. If the
+          session never starts listening, check these classroom causes:
+        </p>
+        <ul>
+          <li>
+            The browser permission prompt was dismissed or blocked. Open the
+            site settings from the lock or tune icon and set Microphone to
+            Allow, then reload and press Start again.
+          </li>
+          <li>
+            Another app is holding the microphone. Close video-call tools such
+            as Zoom or Teams before projecting.
+          </li>
+          <li>
+            The computer is using the wrong input. A classroom board may have
+            no microphone of its own, so the laptop or USB mic has to be the
+            selected device.
+          </li>
+          <li>
+            School policy blocks microphones on student Chromebooks. Run the
+            tool on the teacher device instead.
+          </li>
+          <li>
+            The laptop is closed, muted at the system level, or sitting in a
+            drawer. The microphone needs to hear the room, not the furniture.
+          </li>
+        </ul>
+        <p>
+          These are general browser and classroom checks. Shy Safari’s official
+          pages we read do not publish a longer device-by-device repair guide.
+        </p>
+      </section>
+
+      <section aria-labelledby="shy-missing">
+        <h2 id="shy-missing">Why animals may not appear</h2>
+        <ul>
+          <li>
+            <strong>The quiet stretch is still too short.</strong> Official
+            timing is 10 to 20 seconds for the first animal, then about every
+            five minutes.
+          </li>
+          <li>
+            <strong>The goal is stricter than the activity.</strong> Partner
+            talk on a Silent line will keep the scene empty even when students
+            are working as asked.
+          </li>
+          <li>
+            <strong>The room already counted as too loud.</strong> New animals
+            wait while the scene is clouded. On the default setting, animals
+            already out can leave.
+          </li>
+          <li>
+            <strong>The pace is Relaxed, or a long custom interval.</strong>{" "}
+            Later arrivals slow down even if the class is calm.
+          </li>
+          <li>
+            <strong>You are waiting for a rare animal.</strong> The official
+            site says rare creatures may not appear in every session.
+          </li>
+          <li>
+            <strong>You switched scenes.</strong> Each scene keeps its own
+            animals, so a full savanna collection does not fill the reef.
+          </li>
+          <li>
+            <strong>The microphone is not actually listening.</strong> If Start
+            never received permission, the scene cannot respond to quiet work.
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="shy-activities">
-        <h2 id="shy-activities">Activities it is built for</h2>
+        <h2 id="shy-activities">Using it in different classroom activities</h2>
         <div className="seo-table-wrap">
           <table>
             <caption className="seo-caption">
-              Typical Shy Safari uses, based on the official activity goals.
+              Starting setups based on the official activity goals, plus
+              classroom notes for first use.
             </caption>
             <thead>
               <tr>
                 <th scope="col">Activity</th>
-                <th scope="col">Official starting goal</th>
-                <th scope="col">What the class watches</th>
+                <th scope="col">Starting goal</th>
+                <th scope="col">Practical note</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>Silent work or tests</td>
                 <td>Silent</td>
-                <td>A scene that stays calm only if talking stays down</td>
+                <td>
+                  Teach the cue before the test starts. Pause may be calmer
+                  than animals running off mid-paper.
+                </td>
               </tr>
               <tr>
                 <td>Independent work or reading</td>
                 <td>Independent, quiet whispers</td>
-                <td>Animals arriving while most students stay in their own work</td>
+                <td>
+                  Wait for the first animal before deciding the tool “isn’t
+                  working.” A five-minute later pace is normal.
+                </td>
               </tr>
               <tr>
                 <td>Partner or group talk</td>
                 <td>Partner work, conversation voices</td>
-                <td>A higher goal so ordinary talk does not empty the scene</td>
+                <td>
+                  Raise the line when the task needs talk. Leaving the silent
+                  goal in place empties the scene during ordinary discussion.
+                </td>
+              </tr>
+              <tr>
+                <td>Centers or stations</td>
+                <td>Independent or Partner, depending on the station</td>
+                <td>
+                  Change the goal when the task changes. One line cannot fit
+                  silent reading and group building at the same time.
+                </td>
+              </tr>
+              <tr>
+                <td>Whole-class discussion or presentations</td>
+                <td>Usually turn the game off</td>
+                <td>
+                  A quiet-reward scene fights the purpose of presenting. Use it
+                  for the minutes when volume itself is the problem.
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
           A noise game still cannot tell whether students are learning. A quiet
-          room can be off task, and a lively room can be working. Use the tool
-          for the minutes when volume itself is the problem.
+          room can be off task, and a lively room can be working.
         </p>
       </section>
 
       <section aria-labelledby="shy-limits">
-        <h2 id="shy-limits">Practical limits and notes</h2>
+        <h2 id="shy-limits">Practical limits</h2>
         <ul>
-          <li>
-            It needs a working microphone and browser permission. School
-            device policies can block the mic.
-          </li>
           <li>
             Like other browser meters, it is not a calibrated decibel
             instrument. The goal is relative to the room and device.
           </li>
           <li>
-            Progress and settings stay in that browser, according to the
-            official FAQ. Clearing site data would remove them. Cloud backup
-            is not described on the official pages we read.
+            Settings stay in that browser, according to the official FAQ.
+            Clearing site data would remove them. Cloud backup is not described
+            on the official pages we read.
           </li>
           <li>
-            Languages listed: English, Spanish, and French.
-          </li>
-          <li>
-            Price: the official site says free, with no ads and no premium
-            version. We did not find a paid classroom tier on 19 December
-            2026.
-          </li>
-          <li>
-            Some third-party “alternative” pages describe Shy Safari as a paid
-            iPad app. That does not match the official site we read; treat
-            those claims as unreliable.
+            Some third-party pages describe Shy Safari as a paid iPad app. That
+            does not match the official site we read.
           </li>
         </ul>
       </section>
 
       <section aria-labelledby="shy-similar">
-        <h2 id="shy-similar">Similar classroom volume tools</h2>
+        <h2 id="shy-similar">If you need a different kind of cue</h2>
         <p>
-          Teachers looking up how Shy Safari works often also want to know
-          what else exists. These are different jobs, not a ranking:
+          Teachers looking up how Shy Safari works often also want to know what
+          else exists. These are different jobs, not a ranking:
         </p>
         <ul>
-          <li>
-            <strong>Quiet-reward scenes.</strong> Tools in the same family
-            fill a scene while the class stays under a goal. Shy Safari is one.
-            ShyCritters is another independent forest-meadow game with
-            discovery, optional hatch, and local class progress.
-          </li>
           <li>
             <strong>Reactive meters.</strong>{" "}
             <a href="https://bouncyballs.org/" rel="noopener noreferrer">
@@ -316,12 +420,20 @@ export default function WhatIsShySafariPage() {
             sits beside timers and other board widgets.
           </li>
           <li>
-            <strong>Numeric estimators.</strong> Sites such as{" "}
-            <a href="https://realtimesoundmeter.com/" rel="noopener noreferrer">
-              RealTimeSoundMeter
+            <strong>Toolkit meters.</strong>{" "}
+            <a href="https://www.classdojo.com/toolkit/noisemeter/" rel="noopener noreferrer">
+              ClassDojo Noise Meter
             </a>{" "}
-            show a dBA-style number. Those pages themselves warn that a
-            browser reading is an estimate, not a lab measurement.
+            lives inside a ClassDojo teacher account.
+          </li>
+          <li>
+            <strong>Numeric estimators.</strong>{" "}
+            <a href="https://realtimesoundmeter.org/" rel="noopener noreferrer">
+              RealTimeSoundMeter.org
+            </a>{" "}
+            shows a dB-style number, history, and a frequency view. The site
+            itself says the reading is a reference-only estimate, not a
+            calibrated measurement.
           </li>
         </ul>
         <p>
@@ -332,10 +444,7 @@ export default function WhatIsShySafariPage() {
           . If you already use Shy Safari and want a different quiet-reward
           game, the{" "}
           <Link href="/shy-safari-alternative/">Shy Safari alternative</Link>{" "}
-          page compares it with ShyCritters, including when staying with Shy
-          Safari is the better call. You can also try the{" "}
-          <Link href="/">ShyCritters classroom tool</Link> if you want another
-          free scene to project.
+          page compares scene choice, pace, and class progress.
         </p>
       </section>
 
