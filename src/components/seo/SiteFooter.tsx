@@ -3,6 +3,10 @@ import Link from "next/link";
 const FOOTER_LINKS = [
   { href: "/", label: "Classroom tool" },
   { href: "/help/", label: "Help" },
+  { href: "/guides/", label: "Guides" },
+  { href: "/shy-safari-alternative/", label: "Shy Safari alternative" },
+  { href: "/guides/what-is-shy-safari/", label: "What is Shy Safari?" },
+  { href: "/guides/best-classroom-noise-meters/", label: "Best classroom noise meters" },
   { href: "/about/", label: "About" },
   { href: "/privacy/", label: "Privacy" },
 ] as const;

@@ -1,36 +1,34 @@
 # Implementation Status — ShyCritters
 
-Updated: 2026-12-18  
-Current phase: **Discovery rarity + unbounded finds**  
+Updated: 2026-12-19  
+Current phase: **Phase 5 SEO page expansion**  
 Branch: `main`
 
 ## Summary
 
-Forest discovery no longer treats 40 animals as a gameplay ceiling. The same species may return; codex counts accumulate. MeadowEngine still draws a dynamic on-screen subset so the classroom scene stays readable. Four-tier rarity, independent hatch weights, diversity modifiers, and pity are documented in `docs/DISCOVERY_RARITY.md`.
+Three crawlable SEO pages and a `/guides/` hub are in place: `/shy-safari-alternative/`, `/guides/what-is-shy-safari/`, and `/guides/best-classroom-noise-meters/`. Research, sources, and page targets are in `docs/PHASE_5_SEO_EXPANSION.md`.
 
-Art direction and core volume-detection logic were not changed.
+Homepage core keyword, H1, and main copy were not changed. `/shy-meter/` was not created. Core gameplay was not refactored.
 
 ## Checklist
 
 | Item | Status |
 | --- | --- |
-| Remove 40-find gameplay stop | Done |
-| Repeats + unbounded cumulative counts | Done |
-| Draw cap decoupled from discovery / residents | Done |
-| 18-species four-tier rarity | Done |
-| Discovery 60/28/10/2 and hatch 25/40/28/7 | Done |
-| Unseen boost, recent down-weight, pity | Done |
-| Classroom-safe rarity spawn cues | Done |
-| Codex rarity / count / first date / source / progress | Done |
-| Save migration v4, stable IDs, hatch idempotency | Done |
-| Render stress 40/50/80/100/150 + adaptive draw | Done |
-| Probability / migration / reward / cap tests | Done |
+| SERP and competitor research (2026-12-19) | Done |
+| `/shy-safari-alternative/` | Done |
+| `/guides/what-is-shy-safari/` | Done |
+| `/guides/best-classroom-noise-meters/` | Done |
+| `/guides/` hub | Done |
+| Real product screenshots in `public/seo/` | Done |
+| Unique title / description / H1 / canonical / OG / JSON-LD | Done |
+| Internal links, sitemap, static HTML | Done |
+| Homepage core copy unchanged | Done |
+| No `/shy-meter/` page | Done |
 
 ## Test commands & results
 
 ```bash
 npm run lint && npm run typecheck && npm run test && npm run build
-npx playwright test e2e/meadow-density.spec.ts
 ```
 
 | Check | Result | Notes |
@@ -38,17 +36,15 @@ npx playwright test e2e/meadow-density.spec.ts
 | lint | Pass | |
 | typecheck | Pass | |
 | test | Pass | 27 files, 142 tests |
-| meadow density e2e | Recorded | Headless FPS in `docs/meadow-density-metrics.json` |
-| build | Pass | Static export |
+| build | Pass | Static export, 11 routes |
+| exported HTML / sitemap / mobile layout | Pass | See `docs/PHASE_5_SEO_EXPANSION.md` |
 
 ## Compatibility
 
-- Species IDs unchanged
-- Pending eggs keep locked `rewardCreatureId`
-- Hatch completion remains idempotent on `eggId`
-- Permanent residents unchanged
-- Legacy discoveries migrate with `count: 1`
+- Classroom tool routes and save format unchanged
+- Homepage SEO article unchanged
+- Existing Help / About / Privacy pages remain
 
 ## Unverified on device
 
-Real classroom projector soak, physical low-end Chromebook (lab used 4× CPU throttle), teacher acceptance of pity pacing.
+Too Noisy Pro web app required login, so that paid session was not fully operated. Real classroom projector soak remains outstanding from earlier phases.

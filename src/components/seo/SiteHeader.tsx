@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const NAV_LINKS = [
   { href: "/", label: "Tool" },
+  { href: "/guides/", label: "Guides" },
   { href: "/help/", label: "Help" },
   { href: "/about/", label: "About" },
   { href: "/privacy/", label: "Privacy" },
@@ -10,17 +11,27 @@ const NAV_LINKS = [
 interface SiteHeaderProps {
   /** Current path for aria-current, e.g. "/about/" */
   currentPath?: string;
+  wide?: boolean;
 }
 
-export function SiteHeader({ currentPath }: SiteHeaderProps) {
+function isCurrent(href: string, currentPath?: string): boolean {
+  if (!currentPath) return false;
+  if (href === "/") return currentPath === "/";
+  if (href === "/guides/") {
+    return currentPath === "/guides/" || currentPath.startsWith("/guides/");
+  }
+  return currentPath === href;
+}
+
+export function SiteHeader({ currentPath, wide = false }: SiteHeaderProps) {
   return (
-    <header className="site-header">
+    <header className={wide ? "site-header site-header-wide" : "site-header"}>
       <Link href="/" className="site-brand">
         ShyCritters
       </Link>
       <nav className="site-nav" aria-label="Primary">
         {NAV_LINKS.map((link) => {
-          const current = currentPath === link.href;
+          const current = isCurrent(link.href, currentPath);
           return (
             <Link
               key={link.href}

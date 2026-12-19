@@ -131,6 +131,10 @@ export default function HelpPage() {
             Homepage FAQ under the tool — free use, devices, and “is it real
             dB?”
           </li>
+          <li>
+            <Link href="/guides/">Guides</Link> — Shy Safari explained, and how
+            classroom noise meters differ.
+          </li>
         </ul>
       </section>
     </ContentPage>

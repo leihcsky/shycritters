@@ -61,7 +61,10 @@ export default function AboutPage() {
           <strong>not affiliated with, endorsed by, or an official product of
           Shy Safari</strong>{" "}
           or any other third-party brand. Names, art, code, and design are our
-          own.
+          own. If you already use Shy Safari and want a comparison, see{" "}
+          <Link href="/shy-safari-alternative/">Shy Safari alternative</Link>{" "}
+          or the guide{" "}
+          <Link href="/guides/what-is-shy-safari/">What is Shy Safari?</Link>.
         </p>
       </section>
 

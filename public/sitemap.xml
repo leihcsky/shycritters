@@ -11,6 +11,26 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://shycritters.com/guides/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://shycritters.com/guides/what-is-shy-safari/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://shycritters.com/guides/best-classroom-noise-meters/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://shycritters.com/shy-safari-alternative/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://shycritters.com/about/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

@@ -28,6 +28,9 @@ export default function NotFound() {
             <Link href="/help/">Help</Link> — Start, Settings, Discovery vs Hatch
           </li>
           <li>
+            <Link href="/guides/">Guides</Link> — classroom volume tools
+          </li>
+          <li>
             <Link href="/about/">About</Link> — what ShyCritters is
           </li>
           <li>
